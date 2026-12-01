@@ -84,4 +84,4 @@ Every photo above is also published on [Wikimedia Commons](https://commons.wikim
 
 **5. Wikipedia.** Only photos from research-grade observations are candidates for Wikipedia articles, placed by hand, one per article. A reader who clicks the image lands on its Commons page and from there reaches the iNaturalist observation and the whole series.
 
-Scripts (in this folder, run in order): `verify-originals.ps1` (matching), `scrub-for-commons.ps1`, `tag-for-commons.ps1`, `upload-to-commons.ps1`.
+Scripts (in [`scripts/`](scripts/), run in order): `verify-originals.ps1` (matching), `scrub-for-commons.ps1`, `tag-for-commons.ps1`, `upload-to-commons.ps1`, then `link-inat-to-commons.ps1` to link each iNaturalist observation back to its Commons series.
