@@ -14,6 +14,8 @@
 #
 # Run: powershell -ExecutionPolicy Bypass -File "<this folder>\upload-to-commons.ps1" -DryRun     (check only)
 #      powershell -ExecutionPolicy Bypass -File "<this folder>\upload-to-commons.ps1"             (for real)
+#      add -RefreshExisting to first rewrite the pages of files already uploaded (per upload-log.csv) with the
+#      current upload-batch.csv text, then continue uploading the rest. Only edits pages that exist; never creates.
 
 param(
     [string]$User = 'Manly unicorn 496',
@@ -23,6 +25,7 @@ param(
     [int]$DelaySec = 6,
     [switch]$DryRun,
     [switch]$NoPause,
+    [switch]$RefreshExisting,
     [int]$RetryBaseSec = 60
 )
 
@@ -146,6 +149,33 @@ $r = Api-Post @{ action = 'edit'; title = "Category:$UserCategory"; text = "{{Us
 if ($r.edit.result -eq 'Success') { Write-Host "Created Category:$UserCategory" }
 elseif ($r.error.code -eq 'articleexists') { Write-Host "Category:$UserCategory already exists (left alone)." }
 else { Write-Host "Couldn't create the category: $($r.error.code) $($r.error.info)" -ForegroundColor Yellow }
+
+# ---------------------------------------------------------------- 3b. refresh pages already uploaded
+if ($RefreshExisting) {
+    $byFile = @{}; foreach ($b in $batch) { $byFile[$b.File] = $b }
+    $already = @($done.Values)
+    Write-Host "`nRefreshing $($already.Count) already-uploaded pages with the current text..."
+    $rf = 0; $rfail = 0
+    foreach ($lr in $already) {
+        $b = $byFile[$lr.File]
+        if (-not $b) { Write-Host "  not in current batch, left alone: $($lr.Title)" -ForegroundColor Yellow; continue }
+        $tries = 0
+        while ($true) {
+            $tries++
+            $r = $null
+            try { $r = Api-Post @{ action = 'edit'; title = "File:$($lr.Title)"; text = $b.Wikitext; nocreate = '1'
+                    summary = 'Update description: author credit (Jacob Hadjiyanis), time-series link, iNaturalist source'; token = $csrf } }
+            catch { $r = [pscustomobject]@{ error = [pscustomobject]@{ code = 'network'; info = $_.Exception.Message } } }
+            if ($r.edit.result -eq 'Success') { $rf++; Write-Host "  updated: $($lr.Title)"; break }
+            $code = $r.error.code
+            if ($code -eq 'badtoken' -and $tries -le 2) { $csrf = Get-Csrf; continue }
+            if (($code -eq 'ratelimited' -or $code -eq 'maxlag' -or $code -eq 'network') -and $tries -le 6) { Start-Sleep -Seconds ($RetryBaseSec * $tries); continue }
+            $rfail++; Write-Host "  COULDN'T update $($lr.Title): $code $($r.error.info)" -ForegroundColor Yellow; break
+        }
+        Start-Sleep -Seconds 2
+    }
+    Write-Host "Refreshed $rf pages$(if ($rfail) { ", $rfail failed (listed above)" })."
+}
 
 # ---------------------------------------------------------------- 4. upload
 if (-not (Test-Path -LiteralPath $LogFile)) { 'File,Title,Status,Detail,When' | Out-File -LiteralPath $LogFile -Encoding UTF8 }
