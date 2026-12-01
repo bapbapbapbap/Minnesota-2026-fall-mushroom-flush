@@ -1,0 +1,253 @@
+import json,re,os,csv,zipfile,uuid,html,io
+from datetime import date,datetime,timezone
+from PIL import Image,ImageDraw,ImageFont
+HOME=os.path.expanduser('~')
+# BOOK_WORK: work folder (holds img/, data.json, S.js, fonts/). PORTFOLIO: the portfolio folder (index.html, notes.md, commons-upload/).
+BK=os.environ.get('BOOK_WORK',os.path.dirname(os.path.abspath(__file__))); P=os.environ.get('PORTFOLIO',f'{HOME}/mnt/timeseries porfolio')
+# --- data (same as print) ---
+d=json.load(open(f'{BK}/data.json')); O={int(k):v for k,v in d['O'].items()}; SRC=d['src']
+s_js=open(f'{BK}/S.js',encoding='utf-8').read(); s_js=s_js[s_js.index('['):s_js.rindex(']')+1]
+S=json.loads(re.sub(r'([{,]\s*)(\w+):',r'\1"\2":',s_js))
+GROUPS=[]; [GROUPS.append(s['g']) for s in S if s['g'] not in GROUPS]
+up={r['File'] for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')) if r['Status']=='uploaded'}
+COMMONS={}; SERIESURL={}
+for r in csv.DictReader(open(f'{P}/commons-upload/upload-batch.csv',encoding='utf-8-sig')):
+    if r['File'] in up and r['SeriesPage']:
+        u='https://commons.wikimedia.org/wiki/'+r['SeriesPage'].replace(' ','_'); COMMONS[int(r['Obs'])]=u; SERIESURL[r['Series']]=u
+SERIES_ROOT='https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series'
+CFILE={}
+for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')):
+    if r['Status']=='uploaded': CFILE[r['File'].split('_')[0]]='commons.wikimedia.org/wiki/File:'+r['Title'].replace(' ','_')
+SUPPORT={406258913,406451182,407925409,413400285,404201726,413400017,403994840,410012355,406200623}
+def picks(oid):
+    ph=[abs(p) for p in O[oid][4]]
+    if oid in SUPPORT: return ph[:1]
+    rest=ph[1:]; good=[p for p in rest if SRC[str(p)][0]!='inat'] or rest
+    if len(good)<=2: return [ph[0]]+good
+    return [ph[0], good[(len(good)-1)//2], good[-1]]
+FIG={}; FIGOBS={}; FIGSTORY={}
+def _num():
+    for g in GROUPS:
+        for s_ in [x for x in S if x['g']==g]:
+            for o in s_['o']:
+                for p in picks(o):
+                    if p not in FIG: FIG[p]=len(FIG)+1; FIGOBS[p]=o; FIGSTORY[p]=s_['id']
+_num()
+def dt(o): return O[o][0]
+def fdate(o):
+    y,m,dd=map(int,dt(o)[:10].split('-')); return date(y,m,dd).strftime('%b ')+str(dd)
+def ftime(o):
+    h,mi=map(int,dt(o)[11:16].split(':')); return f"{(h%12) or 12}:{mi:02d} {'AM' if h<12 else 'PM'}"
+E=lambda t: html.escape(str(t),quote=True)
+
+# --- images ---
+EI=f'{BK}/epub_img'; os.makedirs(EI,exist_ok=True)
+def eimg(p,maxside=2560,q=82):
+    out=f'{EI}/{p}.jpg'
+    if not os.path.exists(out):
+        im=Image.open(f'{BK}/img/{p}.jpg').convert('RGB'); s=min(1,maxside/max(im.size))
+        if s<1: im=im.resize((round(im.width*s),round(im.height*s)),Image.LANCZOS)
+        assert im.width*im.height<=5_600_000
+        im.save(out,quality=q,optimize=True,progressive=False)
+    return f'{p}.jpg'
+def ethumb(p):
+    out=f'{EI}/t_{p}.jpg'
+    if not os.path.exists(out):
+        Image.open(f'{BK}/img/sq_{p}.jpg').resize((640,640),Image.LANCZOS).save(out,quality=80)
+    return f't_{p}.jpg'
+def efull(name):  # full-bleed composites from the print build, shrunk
+    out=f'{EI}/{name}.jpg'
+    if not os.path.exists(out):
+        im=Image.open(f'{BK}/img/fb_{name}.jpg'); s=2560/im.height
+        im.resize((round(im.width*s),2560),Image.LANCZOS).save(out,quality=84)
+    return f'{name}.jpg'
+# cover with title, 1600x2560
+def cover():
+    out=f'{EI}/cover.jpg'
+    if not os.path.exists(out):
+        im=Image.open(f'{BK}/img/fb_cover.jpg'); W,H=1600,2560; s=max(W/im.width,H/im.height)
+        im=im.resize((round(im.width*s),round(im.height*s)),Image.LANCZOS); l=(im.width-W)//2; im=im.crop((l,im.height-H,l+W,im.height))
+        dr=ImageDraw.Draw(im); F=f'{BK}/fonts'
+        t=ImageFont.truetype(f'{F}/Lit-Disp.ttf',112); f=ImageFont.truetype(f'{F}/Lit-DispItal.ttf',70); n=ImageFont.truetype(f'{F}/Fig-Semi.ttf',34)
+        x=120; y=H-760
+        for line in ["Map of Saint John's","Arboretum Mycology","Timeseries"]:
+            dr.text((x,y),line,font=t,fill=(255,255,255)); y+=128
+        dr.text((x,y+30),'Fall 2026',font=f,fill=(240,240,235)); 
+        dr.text((x,y+150),'BY JACOB HADJIYANIS, ASSISTED BY CLAUDE',font=n,fill=(225,225,220))
+        im.save(out,quality=88)
+    return 'cover.jpg'
+
+# --- xhtml ---
+def page(title,body,cls=''):
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">
+<head><meta charset="UTF-8"/><title>{E(title)}</title><link rel="stylesheet" type="text/css" href="../styles.css"/></head>
+<body{f' class="{cls}"' if cls else ''}>
+{body}
+</body></html>'''
+files={}  # name -> (title, xhtml, props)
+IMGS=set(); 
+def fig(p,cls='hero'):
+    IMGS.add(eimg(p)); return f'<img class="{cls}" src="../images/{p}.jpg" alt="Fig. {FIG[p]}"/><span class="fig">Fig. {FIG[p]}</span>'
+
+# cover page
+IMGS.add(cover())
+files['cover.xhtml']=('Cover',page('Cover','<div class="coverpage"><img src="../images/cover.jpg" alt="Map of Saint John\'s Arboretum Mycology Timeseries, Fall 2026, by Jacob Hadjiyanis, assisted by Claude"/></div>','cover'),'')
+col=f'''<section class="colophon" epub:type="copyright-page">
+<h1 class="title">Map of Saint John's Arboretum Mycology Timeseries</h1>
+<p class="subtitle">Fall 2026</p>
+<p class="byline">By Jacob Hadjiyanis, assisted by Claude</p>
+<p>Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.</p>
+<p>Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.</p>
+<p>Each observation links to its record on iNaturalist (observer: <a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">ieatfrogsandbugsanddirt</a>), where identifications, locations and every photo of the visit live. Full-resolution photographs are on <a href="{SERIES_ROOT}">Wikimedia Commons</a> as User:Manly unicorn 496. All links are listed in the Index of links at the back.</p>
+<p>Project files, scripts and source for this book: <a href="https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush">github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush</a></p>
+<p>This book shows up to three photographs per visit: the photo the observation leads with on iNaturalist, plus two more. Every photograph carries a figure number; the <a href="figures.xhtml">Image sources</a> list at the back gives each figure's iNaturalist and Wikimedia Commons link.</p>
+<p>Cover: Fig. {FIG[abs(O[405318852][4][0])]}, golden pholiota, October 2, 2026.</p>
+</section>'''
+files['colophon.xhtml']=('Title page',page('Title page',col),'')
+
+order=['cover.xhtml','colophon.xhtml','nav.xhtml']
+nav_items=[]
+for gi,g in enumerate(GROUPS):
+    sts=[s for s in S if s['g']==g]
+    gname=f'group{gi+1}.xhtml'
+    fb={'Golden trio':'g_Goldentrio','Tooth trio':'g_Toothtrio','Funny trio':'g_Funnytrio'}.get(g)
+    if fb and os.path.exists(f'{BK}/img/fb_{fb}.jpg'):
+        cand=[abs(O[sts[0]['cover']][4][0])]+[abs(O[o][4][0]) for st in sts for o in st['o'] if O[o][4][0]>0]
+        cand=[p for p in cand if SRC[str(p)][0]!='inat' and FIGOBS.get(p) not in SUPPORT]
+        IMGS.add(efull(fb)); art=f'<img class="divimg" src="../images/{fb}.jpg" alt="Fig. {FIG[cand[0]]}"/><span class="fig">Fig. {FIG[cand[0]]}</span>'
+    else: art=''
+    body=f'<section class="divider" epub:type="part">{art}<h1>{E(g)}</h1><p class="list">{" · ".join(E(s["n"]) for s in sts)}</p></section>'
+    files[gname]=(g,page(g,body),''); order.append(gname)
+    sub=[]
+    for s in sts:
+        fn=f"{s['id']}.xhtml"; obs=s['o']
+        first,last=min(obs,key=dt),max(obs,key=dt)
+        span=fdate(first) if dt(first)[:10]==dt(last)[:10] else f"{fdate(first)} – {fdate(last)}"
+        nph=sum(len(O[o][4]) for o in obs)
+        tl=[]
+        for o in obs:
+            h=abs(O[o][4][0]); IMGS.add(ethumb(h)); nm=O[o][2]
+            lab=f'<span class="tdate">{E(fdate(o))} <span class="tfig">Fig. {FIG[h]}</span></span>'+(f'<span class="tname">{E(nm)}</span>' if nm.lower()!=s['n'].lower() else '')
+            tl.append(f'<a class="tl" href="#o{o}"><img src="../images/t_{h}.jpg" alt="{E(nm)}, {E(fdate(o))}"/>{lab}</a>')
+        tag=f' · {E(s["tag"])}' if s.get('tag') else ''
+        b=[f'''<section class="opener" epub:type="chapter" id="top">
+<p class="kicker">{E(g)}</p><h1>{E(s["n"])}</h1><p class="ssci"><i>{E(s["s"])}</i>{tag}</p>
+<p class="stats">{len(obs)} observation{"s" if len(obs)>1 else ""} · {span}, 2026 · {nph} photos taken</p>
+<div class="timeline">{"".join(tl)}</div></section>''']
+        for k,o in enumerate(obs,1):
+            sci,common,note=O[o][1],O[o][2],O[o][3]; ph=picks(o)
+            notes=''.join(f'<p>{E(x)}</p>' for x in note.strip().split('\n') if x.strip())
+            imgs=fig(ph[0],'hero')
+            if len(ph)>1: imgs+='<div class="pair">'+''.join(f'<div class="cell">{fig(p,"detail")}</div>' for p in ph[1:])+'</div>'
+            links=f'<a href="https://www.inaturalist.org/observations/{o}">iNaturalist observation {o}</a>'
+            if o in COMMONS: links+=f' · <a href="{COMMONS[o]}">Full resolution on Wikimedia Commons</a>'
+            b.append(f'''<section class="obs" id="o{o}">
+<p class="meta">{E(fdate(o).upper())}, 2026 · {E(ftime(o))} · {k} OF {len(obs)}</p>
+<h2>{E(common)}</h2><p class="sci"><i>{E(sci)}</i></p>
+<div class="notes">{notes}</div>
+<div class="photos">{imgs}</div>
+<p class="links">{links}</p></section>''')
+        files[fn]=(s['n'],page(s['n'],'\n'.join(b)),''); order.append(fn); sub.append((fn,s['n']))
+    nav_items.append((gname,g,sub))
+
+# about
+md=open(f'{P}/notes.md',encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
+ps=[]
+for p in [x.strip() for x in md.split('\n\n') if x.strip() and not x.strip().startswith('Scripts')]:
+    p=E(p); p=re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',p); p=re.sub(r'\[(.+?)\]\((.+?)\)',r'<a href="\2">\1</a>',p); p=re.sub(r'`(.+?)`',r'\1',p); ps.append(f'<p>{p}</p>')
+files['about.xhtml']=('About the photographs',page('About the photographs','<section epub:type="afterword"><h1>About the photographs</h1>'+''.join(ps)+'</section>'),''); order.append('about.xhtml')
+# index of links
+ix=['<section epub:type="appendix"><h1>Index of links</h1>',
+    f'<p class="ixtop"><a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">All observations on iNaturalist</a><br/><a href="{SERIES_ROOT}">All time series on Wikimedia Commons</a><br/><a href="https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush">Project repository on GitHub</a></p>']
+for s in S:
+    su=SERIESURL.get(s['n']) or next((COMMONS[o] for o in s['o'] if o in COMMONS),None)
+    ix.append(f'<h3><a href="{s["id"]}.xhtml#top">{E(s["n"])}</a> <span class="ixg">{E(s["g"])}</span></h3>')
+    if su: ix.append(f'<p class="ixc"><a href="{su}">Commons gallery</a></p>')
+    ix.append('<table class="ix">')
+    for o in s['o']:
+        ix.append(f'<tr><td class="d">{E(fdate(o))}</td><td><a href="{s["id"]}.xhtml#o{o}">{E(O[o][2])}</a></td><td class="u"><a href="https://www.inaturalist.org/observations/{o}">inaturalist.org/observations/{o}</a></td></tr>')
+    ix.append('</table>')
+ix.append('</section>')
+files['index.xhtml']=('Index of links',page('Index of links','\n'.join(ix)),''); order.append('index.xhtml')
+fl=['<section epub:type="appendix"><h1>Image sources</h1><p class="ixtop">Every photograph in this book, by figure number. All photographs by Jacob Hadjiyanis, CC BY 4.0. Each has an iNaturalist photo page and, where a full-resolution original exists, a Wikimedia Commons file page.</p><ol class="figs">']
+for p,n in sorted(FIG.items(),key=lambda kv:kv[1]):
+    o=FIGOBS[p]; cu=CFILE.get(str(p))
+    cl=f'<a href="https://{E(cu)}">{E(cu)}</a>' if cu else '<i>not on Commons</i>'
+    fl.append(f'<li value="{n}"><a href="{FIGSTORY[p]}.xhtml#o{o}"><b>{E(O[o][2])}</b></a> <i>{E(O[o][1])}</i> · {E(fdate(o))}, 2026<br/><span class="src">iNaturalist <a href="https://www.inaturalist.org/photos/{p}">inaturalist.org/photos/{p}</a><br/>Wikimedia Commons {cl}</span></li>')
+fl.append('</ol></section>')
+files['figures.xhtml']=('Image sources',page('Image sources','\n'.join(fl)),''); order.append('figures.xhtml')
+
+# nav
+nl=[]
+for gname,g,sub in nav_items:
+    nl.append(f'<li><a href="{gname}">{E(g)}</a><ol>'+''.join(f'<li><a href="{fn}">{E(n)}</a></li>' for fn,n in sub)+'</ol></li>')
+nl.append('<li><a href="about.xhtml">About the photographs</a></li><li><a href="index.xhtml">Index of links</a></li><li><a href="figures.xhtml">Image sources</a></li>')
+navx=f'<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>{"".join(nl)}</ol></nav><nav epub:type="landmarks" hidden=""><ol><li><a epub:type="cover" href="cover.xhtml">Cover</a></li><li><a epub:type="toc" href="nav.xhtml">Contents</a></li><li><a epub:type="bodymatter" href="{nav_items[0][0]}">Start</a></li></ol></nav>'
+files['nav.xhtml']=('Contents',page('Contents',navx),'nav')
+
+css='''@font-face{font-family:"Literata";src:url(fonts/Lit-Body.ttf)}
+@font-face{font-family:"Literata";font-style:italic;src:url(fonts/Lit-Ital.ttf)}
+@font-face{font-family:"Literata";font-weight:bold;src:url(fonts/Lit-Bold.ttf)}
+@font-face{font-family:"Literata Display";src:url(fonts/Lit-Disp.ttf)}
+@font-face{font-family:"Figtree";src:url(fonts/Fig-Reg.ttf)}
+@font-face{font-family:"Figtree";font-weight:bold;src:url(fonts/Fig-Semi.ttf)}
+body{font-family:"Literata",Georgia,serif;line-height:1.5;margin:0 4%;}
+h1,h2{font-family:"Literata Display","Literata",serif;font-weight:normal;line-height:1.15;}
+a{color:#8a5f10;text-decoration:none}
+.cover{margin:0;padding:0;text-align:center}.coverpage img{max-width:100%;max-height:100vh}
+.colophon{margin-top:10%;font-size:.88em}.colophon .title{font-size:1.8em;margin-bottom:.1em}.colophon .subtitle{font-style:italic;font-size:1.3em;margin:0}.colophon .byline{font-family:"Figtree",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:.8em;margin:1em 0 2.5em}
+.divider{text-align:left;page-break-before:always;break-before:page}.divimg{width:100%;margin-bottom:1em}.divider h1{font-size:2.6em;margin:.2em 0}.divider .list{font-family:"Figtree",sans-serif;font-size:.85em;color:#666}
+.opener{page-break-before:always;break-before:page}.kicker,.meta{font-family:"Figtree",sans-serif;font-weight:bold;font-size:.7em;letter-spacing:.12em;color:#9c6d14;text-transform:uppercase;margin:0}
+.opener h1{font-size:2.3em;margin:.15em 0 0}.ssci{font-size:1.15em;color:#5e655a;margin:.1em 0 .6em}.stats{font-family:"Figtree",sans-serif;font-size:.8em;color:#666;border-bottom:1px solid #ddd;padding-bottom:.8em}
+.timeline{margin-top:1em}.tl{display:inline-block;width:31%;margin:0 1% 1em 0;vertical-align:top;color:inherit}.tl img{width:100%;display:block}.tdate{display:block;font-family:"Figtree",sans-serif;font-weight:bold;font-size:.65em;letter-spacing:.1em;color:#9c6d14;margin-top:.3em}.tname{display:block;font-style:italic;font-size:.72em;color:#666}
+.obs{page-break-before:always;break-before:page}.obs h2{font-size:1.75em;margin:.15em 0 0}.sci{color:#5e655a;margin:0 0 .8em}
+.notes p{margin:0 0 .35em;font-size:.92em}.photos{margin:1em 0 .6em}.hero{width:100%;display:block}.pair{margin-top:2%}.cell{display:inline-block;width:49%;vertical-align:top}.cell+.cell{margin-left:2%}.detail{width:100%;display:block}
+.links{font-family:"Figtree",sans-serif;font-size:.75em;color:#666}
+table.ix{border-collapse:collapse;width:100%;font-size:.78em;margin-bottom:1em}table.ix td{padding:.15em .4em .15em 0;vertical-align:top}table.ix .d{font-family:"Figtree",sans-serif;color:#666;white-space:nowrap}table.ix .u{font-family:"Figtree",sans-serif;font-size:.9em}
+h3{font-family:"Literata Display",serif;font-weight:normal;font-size:1.15em;margin:1.2em 0 .1em}.ixg{font-family:"Figtree",sans-serif;font-size:.55em;letter-spacing:.1em;text-transform:uppercase;color:#888}.ixc{font-family:"Figtree",sans-serif;font-size:.75em;margin:0 0 .3em}.ixtop{font-family:"Figtree",sans-serif;font-size:.85em}
+span.fig{display:block;font-family:"Figtree",sans-serif;font-size:.6em;color:#888;margin:.15em 0 .4em}.tfig{font-weight:normal;color:#888;letter-spacing:0}
+ol.figs{font-size:.8em;padding-left:2.2em}ol.figs li{margin-bottom:.7em}ol.figs .src{font-family:"Figtree",sans-serif;font-size:.85em;color:#666;word-break:break-all}
+nav#toc ol{list-style:none;padding-left:0}nav#toc ol ol{padding-left:1.2em;font-size:.92em}
+'''
+FONTS=['Lit-Body','Lit-Ital','Lit-Bold','Lit-Disp','Fig-Reg','Fig-Semi']
+uid='urn:uuid:'+str(uuid.uuid5(uuid.NAMESPACE_URL,'arboretum-mycology-fall-2026'))
+mod=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+man=[f'<item id="css" href="styles.css" media-type="text/css"/>']
+for f in FONTS: man.append(f'<item id="f_{f}" href="fonts/{f}.ttf" media-type="font/ttf"/>')
+for i in sorted(IMGS):
+    iid='img_'+re.sub(r'\W','_',i); prop=' properties="cover-image"' if i=='cover.jpg' else ''
+    man.append(f'<item id="{iid}" href="images/{i}" media-type="image/jpeg"{prop}/>')
+def xid(fn): return 'x_'+re.sub(r'\W','_',fn)
+for fn in order:
+    props=files[fn][2]; pa=(' properties="%s"' % props) if props else ''
+    man.append('<item id="%s" href="text/%s" media-type="application/xhtml+xml"%s/>' % (xid(fn),fn,pa))
+spine=''.join('<itemref idref="%s"/>' % xid(fn) for fn in order)
+opf=f'''<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="en">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="bookid">{uid}</dc:identifier>
+<dc:title>Map of Saint John's Arboretum Mycology Timeseries, Fall 2026</dc:title>
+<dc:creator>Jacob Hadjiyanis</dc:creator>
+<dc:contributor>Claude (Anthropic), assistant</dc:contributor>
+<dc:language>en</dc:language>
+<dc:rights>CC BY 4.0. Photographs and text by Jacob Hadjiyanis.</dc:rights>
+<dc:subject>Mycology</dc:subject><dc:subject>Fungi of Minnesota</dc:subject>
+<meta property="dcterms:modified">{mod}</meta>
+<meta name="cover" content="img_cover_jpg"/>
+</metadata>
+<manifest>{"".join(man)}</manifest>
+<spine>{spine}</spine>
+</package>'''
+# nav href fix: nav lives in text/ alongside others, links are relative — fine.
+out=f'{BK}/book.epub'
+with zipfile.ZipFile(out,'w') as z:
+    z.writestr(zipfile.ZipInfo('mimetype'),'application/epub+zip',compress_type=zipfile.ZIP_STORED)
+    z.writestr('META-INF/container.xml','<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr('OEBPS/content.opf',opf,compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr('OEBPS/styles.css',css,compress_type=zipfile.ZIP_DEFLATED)
+    for f in FONTS: z.write(f'{BK}/fonts/{f}.ttf',f'OEBPS/fonts/{f}.ttf',compress_type=zipfile.ZIP_DEFLATED)
+    for i in sorted(IMGS): z.write(f'{EI}/{i}',f'OEBPS/images/{i}',compress_type=zipfile.ZIP_STORED)
+    for fn in order: z.writestr(f'OEBPS/text/{fn}',files[fn][1],compress_type=zipfile.ZIP_DEFLATED)
+print('images',len(IMGS),'files',len(order),os.path.getsize(out)//1_000_000,'MB')
