@@ -19,12 +19,22 @@ CFILE={}
 for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')):
     if r['Status']=='uploaded': CFILE[r['File'].split('_')[0]]='commons.wikimedia.org/wiki/File:'+r['Title'].replace(' ','_')
 SUPPORT={406258913,406451182,407925409,413400285,404201726,413400017,403994840,410012355,406200623}
+_HERE=os.path.dirname(os.path.abspath(__file__))  # picks.json and stories.json live next to this script
+PICKS={int(k):v for k,v in json.load(open(f'{_HERE}/picks.json')).items() if not k.startswith('_')}
 def picks(oid):
     ph=[abs(p) for p in O[oid][4]]
-    if oid in SUPPORT: return ph[:1]
-    rest=ph[1:]; good=[p for p in rest if SRC[str(p)][0]!='inat'] or rest
-    if len(good)<=2: return [ph[0]]+good
-    return [ph[0], good[(len(good)-1)//2], good[-1]]
+    return [ph[i] for i in PICKS.get(oid,[0]) if i<len(ph)]
+STORY=json.load(open(f'{_HERE}/stories.json',encoding='utf-8'))
+def sparas(key): return ''.join(f'<p>{E(p.strip())}</p>' for p in re.sub(r'\{page:[^}]+\}','later in this book',STORY.get(key,'')).split('\n\n') if p.strip())
+FIX=[("Appologies","Apologies"),("Scot's pine","Scots pine")]
+def note_of(o):
+    t=O[o][3]
+    for a,b in FIX: t=t.replace(a,b)
+    return t
+def dayn(o,obs):
+    from datetime import date as _d
+    f=lambda x:_d(*map(int,O[x][0][:10].split('-')))
+    return (f(o)-f(min(obs,key=lambda x:O[x][0]))).days
 FIG={}; FIGOBS={}; FIGSTORY={}
 def _num():
     for g in GROUPS:
@@ -53,7 +63,8 @@ def eimg(p,maxside=2560,q=82):
 def ethumb(p):
     out=f'{EI}/t_{p}.jpg'
     if not os.path.exists(out):
-        Image.open(f'{BK}/img/sq_{p}.jpg').resize((640,640),Image.LANCZOS).save(out,quality=80)
+        im=Image.open(f'{BK}/img/{p}.jpg'); w,h=im.size; m=min(w,h)
+        im.crop(((w-m)//2,(h-m)//2,(w-m)//2+m,(h-m)//2+m)).resize((640,640),Image.LANCZOS).save(out,quality=80)
     return f't_{p}.jpg'
 def efull(name):  # full-bleed composites from the print build, shrunk
     out=f'{EI}/{name}.jpg'
@@ -102,23 +113,25 @@ col=f'''<section class="colophon" epub:type="copyright-page">
 <p>Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.</p>
 <p>Each observation links to its record on iNaturalist (observer: <a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">ieatfrogsandbugsanddirt</a>), where identifications, locations and every photo of the visit live. Full-resolution photographs are on <a href="{SERIES_ROOT}">Wikimedia Commons</a> as User:Manly unicorn 496. All links are listed in the Index of links at the back.</p>
 <p>Project files, scripts and source for this book: <a href="https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush">github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush</a></p>
-<p>This book shows up to three photographs per visit: the photo the observation leads with on iNaturalist, plus two more. Every photograph carries a figure number; the <a href="figures.xhtml">Image sources</a> list at the back gives each figure's iNaturalist and Wikimedia Commons link.</p>
+<p>This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Each visit carries its date, time, and the number of days since the first visit in its series. Every photograph carries a figure number; the <a href="figures.xhtml">Image sources</a> list at the back gives each figure's iNaturalist and Wikimedia Commons link.</p>
 <p>Cover: Fig. {FIG[abs(O[405318852][4][0])]}, golden pholiota, October 2, 2026.</p>
 </section>'''
 files['colophon.xhtml']=('Title page',page('Title page',col),'')
 
 order=['cover.xhtml','colophon.xhtml','nav.xhtml']
+files['intro.xhtml']=('Introduction',page('Introduction','<section class="intro" epub:type="introduction"><h1>Introduction</h1>'+sparas('intro')+'</section>'),'')
+order.append('intro.xhtml')
 nav_items=[]
 for gi,g in enumerate(GROUPS):
     sts=[s for s in S if s['g']==g]
     gname=f'group{gi+1}.xhtml'
-    fb={'Golden trio':'g_Goldentrio','Tooth trio':'g_Toothtrio','Funny trio':'g_Funnytrio'}.get(g)
+    fb='g_'+re.sub(r'\W','',g)
     if fb and os.path.exists(f'{BK}/img/fb_{fb}.jpg'):
         cand=[abs(O[sts[0]['cover']][4][0])]+[abs(O[o][4][0]) for st in sts for o in st['o'] if O[o][4][0]>0]
         cand=[p for p in cand if SRC[str(p)][0]!='inat' and FIGOBS.get(p) not in SUPPORT]
         IMGS.add(efull(fb)); art=f'<img class="divimg" src="../images/{fb}.jpg" alt="Fig. {FIG[cand[0]]}"/><span class="fig">Fig. {FIG[cand[0]]}</span>'
     else: art=''
-    body=f'<section class="divider" epub:type="part">{art}<h1>{E(g)}</h1><p class="list">{" · ".join(E(s["n"]) for s in sts)}</p></section>'
+    body=f'<section class="divider" epub:type="part">{art}<h1>{E(g)}</h1><p class="list">{" · ".join(E(s["n"]) for s in sts)}</p><div class="sstory">{sparas("group:"+g)}</div></section>'
     files[gname]=(g,page(g,body),''); order.append(gname)
     sub=[]
     for s in sts:
@@ -134,17 +147,18 @@ for gi,g in enumerate(GROUPS):
         tag=f' · {E(s["tag"])}' if s.get('tag') else ''
         b=[f'''<section class="opener" epub:type="chapter" id="top">
 <p class="kicker">{E(g)}</p><h1>{E(s["n"])}</h1><p class="ssci"><i>{E(s["s"])}</i>{tag}</p>
-<p class="stats">{len(obs)} observation{"s" if len(obs)>1 else ""} · {span}, 2026 · {nph} photos taken</p>
+<p class="stats">{len(obs)} visit{"s" if len(obs)>1 else ""} · {span}, 2026 · {nph} photos taken, {sum(len(picks(x)) for x in obs)} shown</p>
+<div class="sstory">{sparas(s["id"])}</div>
 <div class="timeline">{"".join(tl)}</div></section>''']
         for k,o in enumerate(obs,1):
-            sci,common,note=O[o][1],O[o][2],O[o][3]; ph=picks(o)
+            sci,common,note=O[o][1],O[o][2],note_of(o); ph=picks(o); daytxt=f'DAY {dayn(o,obs)} · ' if len(obs)>1 else ''
             notes=''.join(f'<p>{E(x)}</p>' for x in note.strip().split('\n') if x.strip())
             imgs=fig(ph[0],'hero')
             if len(ph)>1: imgs+='<div class="pair">'+''.join(f'<div class="cell">{fig(p,"detail")}</div>' for p in ph[1:])+'</div>'
             links=f'<a href="https://www.inaturalist.org/observations/{o}">iNaturalist observation {o}</a>'
             if o in COMMONS: links+=f' · <a href="{COMMONS[o]}">Full resolution on Wikimedia Commons</a>'
             b.append(f'''<section class="obs" id="o{o}">
-<p class="meta">{E(fdate(o).upper())}, 2026 · {E(ftime(o))} · {k} OF {len(obs)}</p>
+<p class="meta">{E(fdate(o).upper())}, 2026 · {E(ftime(o))} · {daytxt}VISIT {k} OF {len(obs)}</p>
 <h2>{E(common)}</h2><p class="sci"><i>{E(sci)}</i></p>
 <div class="notes">{notes}</div>
 <div class="photos">{imgs}</div>
