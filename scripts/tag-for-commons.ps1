@@ -24,10 +24,12 @@
 
 param(
     [string]$User = 'Manly unicorn 496',
+    [string]$Author = 'Jacob Hadjiyanis',   # the name CC BY attribution must use
     [string]$INatUser = 'ieatfrogsandbugsanddirt',
     [string]$License = 'cc-by-4.0',
     [string]$UserCategory = 'Photographs by Manly unicorn 496',
     [int]$ChainMeters = 30,
+    [string]$SeriesRoot = '',
     [switch]$Offline
 )
 
@@ -42,6 +44,15 @@ $exportFile = Get-ChildItem -LiteralPath (Join-Path $Up 'inat export') -Recurse 
 if (-not $exportFile) { Stop-WithMessage "Can't find your iNat export (observations-*.csv) under commons-upload\inat export." }
 
 $inv = [Globalization.CultureInfo]::InvariantCulture
+if (-not $SeriesRoot) { $SeriesRoot = "User:$User/Fall 2026 time series" }
+# Your series = how you organized inat-2048\ (e.g. '3 Funny trio\Ravenel's stinkhorn\<observation>').
+$seriesOf = @{}
+foreach ($d in Get-ChildItem -LiteralPath (Join-Path $Root 'inat-2048') -Recurse -Directory -ErrorAction SilentlyContinue) {
+    if ($d.Name -notmatch '\(obs (\d+)\)$') { continue }
+    $id = $Matches[1]; $par = $d.Parent
+    if ($par.Name -match '^\d+\s+(.+)$') { $seriesOf[$id] = @{ Series = $Matches[1]; Group = $Matches[1] } }
+    else { $g = $par.Parent.Name -replace '^\d+\s+', ''; $seriesOf[$id] = @{ Series = $par.Name; Group = $g } }
+}
 $obs = @{}
 foreach ($r in (Import-Csv -LiteralPath $exportFile.FullName)) { $obs[$r.id] = $r }
 Write-Host "iNat export: $($obs.Count) observations."
@@ -215,6 +226,9 @@ foreach ($m in (Import-Csv -LiteralPath $Manifest)) {
     $title = Clean-Title ('{0}, {1}, {2} (iNaturalist photo {3}).jpg' -f $o.scientific_name, $place.Short, $date, $photoIds[0])
 
     $desc = '{0} at {1}, photographed {2}. iNaturalist observation [https://www.inaturalist.org/observations/{3} {3}] ({4}), photo [https://www.inaturalist.org/photos/{5} {5}].' -f (Format-Taxon $o), $place.Long, $date, $o.id, (Get-GradeText $o), $photoIds[0]
+    $ser = $seriesOf[$o.id]
+    $seriesPage = ''
+    if ($ser) { $seriesPage = "$SeriesRoot/$($ser.Series)"; $desc += " Part of the [[$seriesPage|$($ser.Series) time series]] (fall 2026)." }
     for ($k = 1; $k -lt $os.Count; $k++) {
         $x = $os[$k]
         $desc += ' Also used on iNaturalist observation [https://www.inaturalist.org/observations/{0} {0}] of {1} ({2}).' -f $x.id, (Format-Taxon $x), (Get-GradeText $x)
@@ -244,16 +258,18 @@ foreach ($m in (Import-Csv -LiteralPath $Manifest)) {
 {{Information
  |description={{en|1=$desc}}
  |date={{Taken on|$date}}
- |source={{own}}
- |author=[[User:$User|$User]] (iNaturalist: [https://www.inaturalist.org/people/$INatUser $INatUser])
+ |source={{own}}<br/>Also published on iNaturalist: observation [https://www.inaturalist.org/observations/$($o.id) $($o.id)], photo [https://www.inaturalist.org/photos/$($photoIds[0]) $($photoIds[0])]
+ |author=$Author ([[User:$User|$User]]; iNaturalist: [https://www.inaturalist.org/people/$INatUser $INatUser])
 }}
 $loc
 =={{int:license-header}}==
-{{self|$License}}
+{{self|$License|attribution=$Author}}
 
 $(($cats | ForEach-Object { "[[Category:$_]]" }) -join "`n")
 "@
-    [void]$batch.Add([pscustomobject]@{ File = $m.File; Title = $title; Categories = ($cats -join ' | '); Wikitext = $wiki })
+    [void]$batch.Add([pscustomobject]@{ File = $m.File; Title = $title; Categories = ($cats -join ' | '); Wikitext = $wiki
+        SeriesPage = $seriesPage; Series = $(if ($ser) { $ser.Series } else { '' }); Group = $(if ($ser) { $ser.Group } else { '' })
+        Date = $date; Obs = $o.id; Photo = $photoIds[0]; Sci = $o.scientific_name.Trim() })
     [void]$preview.AppendLine("################ File:$title"); [void]$preview.AppendLine("(from $($m.File))"); [void]$preview.AppendLine($wiki)
 
     # Wikipedia picker: strictly research grade, species level
