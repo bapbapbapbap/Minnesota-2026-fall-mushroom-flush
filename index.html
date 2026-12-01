@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arboretum Mycology, Fall 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,500;0,7..72,700;1,7..72,500&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday field guide, quiet, photos first
+   IDEA a forest-floor field notebook you flip through, visit by visit
+   PICTURE the photos themselves, full-bleed, swiped like a phone camera roll
+   COLOUR deep moss ground, bone ink, golden-pholiota gold accent
+   TYPE Literata display + Figtree text
+   LAYOUT phone: title, mode switch, card grid; viewer full screen with day chips at the bottom */
+:root{--bg:#111a14;--panel:#18241c;--line:#2a3a2f;--ink:#eef0e6;--dim:#a9b3a2;--gold:#e8b33f;--moss:#7d9a5a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:var(--gold)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 40px max(16px,env(safe-area-inset-right))}
+header.top{padding:calc(28px + env(safe-area-inset-top)) 0 18px}
+h1{font:700 clamp(32px,7vw,52px)/1.05 Literata,Georgia,serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.by{color:var(--dim);margin:0}
+.stats{color:var(--dim);margin:6px 0 0;font-size:15px}
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;width:max-content;margin:18px 0 8px;position:sticky;top:max(10px,env(safe-area-inset-top));z-index:5}
+.seg button{min-height:40px;padding:0 18px;border-radius:999px;font-weight:600;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#1b1405}
+.seg button:focus-visible,.card:focus-visible,.chip:focus-visible,.icon:focus-visible,.th:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h2{font:500 26px/1.1 Literata,Georgia,serif;margin:34px 0 14px;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
+@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.card{display:block;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0}
+.card .im{aspect-ratio:4/5;background:#0b110d;overflow:hidden}
+.card img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+.card:hover img{transform:scale(1.03)}
+.card .tx{padding:10px 12px 12px}
+.card b{display:block;font:600 16px/1.25 Figtree,sans-serif}
+.card i{display:block;color:var(--dim);font-size:14px;line-height:1.3}
+.card small{display:block;color:var(--moss);font-size:13px;margin-top:6px}
+.tag{color:var(--gold)}
+.day{border-top:1px solid var(--line);padding:16px 0 6px}
+.day h3{margin:0 0 10px;font:500 22px/1.1 Literata,Georgia,serif}
+.day h3 span{color:var(--dim);font:400 14px Figtree,sans-serif;margin-left:8px}
+.row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin}
+.th{flex:0 0 140px;scroll-snap-align:start;text-align:left;padding:0;display:flex;flex-direction:column;justify-content:flex-start}
+.track:focus{outline:none}
+.th img{width:140px;height:175px;object-fit:cover;border-radius:10px;display:block;background:#0b110d}
+.th span{display:block;font-size:14px;line-height:1.25;margin-top:6px}
+footer{color:var(--dim);font-size:14px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
+/* viewer */
+.v{position:fixed;inset:0;background:#050806;z-index:20;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+.v[hidden]{display:none}
+.vbar{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+.icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;flex:none}
+.icon:hover{background:#ffffff14}
+.vt{flex:1}
+.vt b{display:block;font:600 16px/1.2 Figtree,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vt i{display:block;color:var(--dim);font-size:13px}
+.ct{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:6px}
+.stage{position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr)}
+.track{height:100%;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;margin:0;position:relative}
+.slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;background:#000a;font-size:24px;display:grid;place-items:center}
+.nav.p{left:12px}.nav.n{right:12px}
+@media(hover:none){.nav{display:none}}
+.cap{padding:10px 16px 4px;max-width:760px;width:100%;margin:0 auto}
+.cap .who{font-weight:600;font-size:15px}
+.cap .who i{color:var(--dim);font-weight:400}
+.cap .when{color:var(--gold);font-size:14px}
+.cap p{margin:4px 0 0;font-size:15px;line-height:1.45;color:#d9ddd1;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.cap p.open{-webkit-line-clamp:unset;max-height:34vh;overflow:auto}
+.cap a{font-size:14px}
+.days{display:flex;gap:6px;overflow-x:auto;padding:8px 12px calc(10px + env(safe-area-inset-bottom));scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:4px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);text-align:center;line-height:1.15}
+.chip b{display:block;font-size:14px;white-space:nowrap}
+.chip small{display:block;font-size:12px;color:var(--dim)}
+.chip[aria-current=true]{background:var(--gold);border-color:var(--gold);color:#1b1405}
+.chip[aria-current=true] small{color:#3d2d08}
+.prog{display:flex;gap:3px;padding:0 16px;max-width:760px;margin:0 auto;width:100%}
+.prog i{flex:1;height:3px;border-radius:2px;background:#ffffff26}
+.prog i.on{background:var(--gold)}
+@media(prefers-reduced-motion:reduce){.card img{transition:none}.track{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Saint John's Arboretum mycology, fall 2026</h1>
+    <p class="by">Time series by Jacob Hadjiyanis</p>
+    <p class="stats" id="stats"></p>
+  </header>
+  <div class="seg" role="group" aria-label="Browse">
+    <button id="mSp" aria-pressed="true">By species</button>
+    <button id="mDay" aria-pressed="false">By day</button>
+  </div>
+  <main id="main"></main>
+  <footer>
+    Photos by Jacob Hadjiyanis (CC BY), hosted on iNaturalist.
+    <a href="https://www.inaturalist.org/observations?page=1&amp;user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">All observations by ieatfrogsandbugsanddirt</a>
+  </footer>
+</div>
+
+<div class="v" id="v" hidden>
+  <div class="vbar">
+    <button class="icon" id="close" aria-label="Close">&#8592;</button>
+    <div class="vt"><b id="vTitle"></b><i id="vSub"></i></div>
+    <span class="ct" id="ct"></span>
+  </div>
+  <div class="stage">
+    <div class="track" id="track" tabindex="0" aria-label="Photos"></div>
+    <button class="nav p" id="prev" aria-label="Previous photo">&#8249;</button>
+    <button class="nav n" id="next" aria-label="Next photo">&#8250;</button>
+  </div>
+  <div>
+    <div class="prog" id="prog"></div>
+    <div class="cap">
+      <div class="who" id="who"></div>
+      <div class="when" id="when"></div>
+      <p id="note" title="Tap to expand"></p>
+      <a id="link" href="#" target="_blank" rel="noopener">View on iNaturalist</a>
+    </div>
+  </div>
+  <nav class="days" id="days" aria-label="Days"></nav>
+</div>
+
+<script>
+{
+// Photo source. Swap to a local folder (e.g. id => `img/${id}.jpg`) if the photos are ever bundled.
+const SRC = (id, size) => `https://inaturalist-open-data.s3.amazonaws.com/photos/${id}/${size}.jpg`;
+
+// id: [time, scientific name, common name, note, photo ids (negative = landscape)]
+const O = {
+403994561:["2026-09-27T12:39","Climacodon septentrionalis","Northern tooth","",[741829895,741829969,741830020]],
+403994840:["2026-09-27T12:42","Ganoderma applanatum","Artist's bracket","On the same dead standing tree as the northern tooth.\nI had no clue who would one day read the note I left...",[741830445,741830512,-741830567,-741830615]],
+403997319:["2026-09-27T12:55","Phallus","Stinkhorn (genus Phallus)","Egg stage, white rhizomorphs. Knife is 107mm/4.213 inches for scale.",[741835465,741835547,741835608,-741835662,741835701,741835747]],
+404201388:["2026-09-28T10:05","Pholiota squarrosa","Shaggy scalycap","Under Norway spruce (Picea abies). Cap dry between the scales; garlic odor noticed. Full lifecycle present.\nRed squirrel midden surrounding the spruce.",[-742250028,-742250069,742250117,742250143,742250172,742250208,-742250246,742250294,-742250340]],
+404201726:["2026-09-28T09:57","Phaeolus hispidoides","Dyer's polypore","Under Norway spruce (Picea abies). Knife is 107 mm for scale.\nRed squirrel midden surrounding the spruce; growing from the same midden as the shaggy scalycap.",[742250743,742250807,742250852]],
+404568078:["2026-09-29T14:54","Pholiota aurivella","Golden pholiota","On amur maple. 1st visit. Young fruiting bodies emerging from a bark wound; caps domed, dark reddish-brown, heavily glutinous; stems pale with dense, recurved shaggy scales.",[742974142,-742974188,742974224,742974251,742974287]],
+406258913:["2026-09-29T15:53","Acer ginnala","Amur maple","Host tree for the golden pholiota.",[746373577,746373599,746373617]],
+404863558:["2026-09-30T18:30","Suillus luteus","Purple-veiled slippery jack","Under Scot's pine. Young buttons.",[-743563371,-743563408,-743563445,743563475,743563502]],
+404863900:["2026-09-30T18:45","Hericium coralloides","Coral tooth fungus","On downed oak. Two species present.",[743564124,-743564169,-743564213,-743564239,743564285,743564320,-743564358,743564389,743564415]],
+404864120:["2026-09-30T18:47","Hericium americanum","Bear's head tooth","On downed oak. Two species present.",[743564629,743564674,743564700]],
+405318852:["2026-10-02T14:25","Pholiota aurivella","Golden pholiota","Clustered fruiting of about 10 caps on the trunk of a standing hardwood. Caps convex, glossy orange-brown, with darker reddish-brown scales that are flattened in the center and slightly raised toward the margin, separated by paler cracks into a crust-like pattern. Stems golden-yellow, densely covered in recurved scales below a cottony veil zone. One specimen sectioned: flesh pale cream, gills pale yellowish (young, not yet rusty), cottony partial veil still intact between cap margin and stem. No spore print taken.\nFor comparison, see my paired observations of a fruiting with this same cap pattern on Amur maple at a different location. In the first, young caps are encased in thick gluten with erect scales poking through. In the second, the gluten has dried to a glossy surface and the scales have flattened into the pattern seen here. That sequence indicates a viscid cap, which points away from the dry-capped P. squarrosa and toward the aurivella/limonella/adiposa group.",[744466096,744466134,744466163,744466209,744466243,744466274,744466302,744466343,744466367,744466389]],
+405319324:["2026-10-02T15:28","Pholiota aurivella","Golden pholiota","Same fruiting as my Sep 29 observation on this Amur maple, revisited. Gluten layer has dried to a glossy cap surface; scales flattened into dark appressed patches with pale tips. Stems golden-yellow with recurved scales.",[744467209,744467172]],
+405789023:["2026-10-04T09:52","Amanita muscaria guessowii","American yellow fly agaric","Two fruiting bodies under oak.",[745412741,745412828,-745412885,-745412942,-745413008,-745413103]],
+406190268:["2026-10-05T13:08","Pholiota aurivella","Golden pholiota","On amur maple. 3rd visit. Caps golden, scales mostly intact.",[-746229814,-746229845]],
+406200623:["2026-10-05T18:12","Homo sapiens","Human","Male. 21 years of age. Known among his tribe as \"chud\".",[-746251847]],
+406439107:["2026-10-06T18:04","Hericium coralloides","Coral tooth fungus","On downed oak. Two species present.",[-746731010,746730919,746730963,746731047,746731083,746731134,746731159,746731193]],
+406439825:["2026-10-06T18:04","Hericium americanum","Bear's head tooth","On downed oak. Two species present.",[746732236,746732263]],
+406441839:["2026-10-06T17:52","Suillus luteus","Purple-veiled slippery jack","Suillus luteus, mature, caps dried matte. Fruiting abundantly throughout the stand.\nMixed planted conifer stand, Scots and red pine; nearest Scots pine present nearby. Stand planted by the Abbey monks, likely the 1930s plantings under Br. Ansgar Niess (Saint John's Abbey Land Stewardship Plan, 2024).",[746736216,-746736253,746736294]],
+406442095:["2026-10-06T17:53","Suillus luteus","Purple-veiled slippery jack","Suillus luteus, mature, caps dried matte. Fruiting abundantly throughout the stand.",[746736753,-746736811,746736854,746736904,746736944]],
+406442311:["2026-10-06T17:59","Suillus luteus","Purple-veiled slippery jack","Suillus luteus, young, veil intact. Fruiting abundantly throughout the stand.",[746737382,746737434,-746737492,-746737554,746738127]],
+406451182:["2026-10-06T18:19","Pinus sylvestris","Scots pine","Pinus sylvestris (Scots pine), planted. Diagnostic: bright orange, papery flaking bark on upper trunk and limbs; irregular, twisted crown. Mixed planted conifer stand with red and white pine; oak and ironwood in understory. Abbey conifer plantings included Scots pine; likely part of the 1930s plantings under Br. Ansgar Niess (Saint John's Abbey Land Stewardship Plan, 2024).\nLikely ectomycorrhizal host for Suillus luteus fruiting throughout the stand.",[746756872,746756912]],
+406442454:["2026-10-06T18:20","Suillus luteus","Purple-veiled slippery jack","Suillus luteus, mature, caps dried matte. Fruiting abundantly throughout the stand.",[746737775,746737836,746737868,-746737904,746737961]],
+406652375:["2026-10-07T13:37","Pholiota aurivella","Golden pholiota","On amur maple. 4th visit. Caps expanded and glossy, scales sloughing, gills browning with maturity.",[747162567,747162617,747162648,747162680,-747162710]],
+407920498:["2026-09-30T18:11","Phallus ravenelii","Ravenel's stinkhorn","First fruiting found in this wood-chip mulch patch. Single photo. This patch fruited repeatedly through October.\nStage: egg. ID based on the later observations, where cap texture (granular, not reticulate) and volva color are visible.\nPhotographed in place, not disturbed.",[749725616]],
+407920767:["2026-10-01T07:29","Phallus ravenelii","Ravenel's stinkhorn","Day after the first find. Multiple eggs in the same wood-chip mulch patch.\nStage: egg. Same population as the Sep 30 observation; fruitings continued through October.\nPhotographed in place, not disturbed.",[749726089,749726136,749726186]],
+407921838:["2026-10-02T09:19","Phallus ravenelii","Ravenel's stinkhorn","Same wood-chip mulch patch, Oct 2.\nShows the egg stage. White rhizomorphs attached to the eggs. Several eggs beginning to emerge: the top bulges, the white outer peridium splits, and the gelatinous layer shows through. Cross-section of one egg shows the gelatinous layer, the olive gleba, and the compressed stalk inside.\nWhite rhizomorphs and white peridium are consistent with P. ravenelii; P. hadriani eggs tend to flush pink-purple.",[749728285,749728339,749728390,749728445,-749728498,-749728556,-749728604,749728670]],
+407925409:["2026-10-11T10:50","Cynomya cadaverina","Shiny blue bottle fly","Feeding on gleba of Phallus ravenelii in a wood-chip mulch patch, Oct 11.\nLeaning Cynomya cadaverina: non-metallic dusted thorax, shiny blue-green abdomen without checkering, yellowish face.",[749754364,749735288,749735330,749735370]],
+407922832:["2026-10-11T10:52","Phallus ravenelii","Ravenel's stinkhorn","Same wood-chip mulch patch, Oct 11.\nID: P. ravenelii — granular, non-reticulate cap; white rhizomorphs and peridium; wood-chip substrate. Apical ring not clearly photographed.\nFreshly emerged; stalk at full height. Gleba being eaten by flies at the time of photographing, showing the spore-dispersal mechanism. Odor: spermatic at this stage.\nBlack droplets on cap likely fly frass; stinkhorn spores remain viable after passing through the gut.\nPhotographed in place, not disturbed.",[-749730117,-749730171,749730213,749730289,749730253,749730319,749730391,-749730449,-749730502,749730538]],
+407929200:["2026-10-11T11:13","Hericium coralloides","Coral tooth fungus","On downed oak. Two species present.",[-749742684,749742751,749742814,749742867,749743094,749743346]],
+407930375:["2026-10-11T11:14","Hericium americanum","Bear's head tooth","On downed oak. Two species present.",[749745383,749745479,749745525,749745573,749745650,749745713,749745787]],
+407931877:["2026-10-11T12:16","Ganoderma applanatum","Artist's bracket","Found detached, pore side up, on the best day for silver maple color I’ve ever seen in this forest. I had no idea where I was until I spotted a large northern tooth I recognized and walked toward it. Close by I picked up this big bracket, with no idea what I was holding. Someone had etched a J into the pore surface. After I read it, I realized the someone was me. I’d written a letter to myself on an earlier visit and forgotten it completely. I remembered the tooth but not the conk, and standing there with the proof in my hands, I was overwhelmed. I won’t forget the time I accidentally wrote myself a letter in the forest.",[749748585,749748652,749748727,749748798,749748855,749748945]],
+407834792:["2026-10-11T12:17","Climacodon septentrionalis","Northern tooth","Large tiered cluster of overlapping, fused shelves on the trunk of standing dead hardwood (likely maple — host ID by bark/leaf litter, not confirmed). Fruiting emerges along a vertical seam/wound in the bark, roughly 2–3 ft long, near to the ground.\nCaps: pale buff to whitish, fibrous/rough, wavy margins, many fused at the base into a single bracket mass.\nUnderside: dense spines (~0.5–1.5 cm), crowded, buff to orange-brown.\nCondition: past prime — spines browned, caps drying and fraying, some darkened spots and holes. Late-season, likely end of this year's flush.\nNot disturbed; no cross-section, no odor check.",[-749549445,749549493,749549557,749549591,749549629,749549676,749549717]],
+407926539:["2026-10-12T13:34","Pholiota squarrosa","Shaggy scalycap","Under Norway spruce (Picea abies). Caps now expanded and flattened, scales less pronounced than on Sep 28. No scent present. Same tree as the dyer's polypore.",[-749737665,749737734,-749737782,-749737835]],
+407919587:["2026-10-12T14:04","Phallus ravenelii","Ravenel's stinkhorn","Recurring fruitings from the same wood-chip mulch patch, watched over ~2 weeks (late Sept – Oct 2026).\nFeatures observed: cap smooth to finely granular beneath the gleba (not reticulate); gleba olive-green when fresh, carrion odor, stripped by flies within a day; stalk cream-white, yellowing with age; volva pinkish-orange. Apical ring obscured by debris in these photos.\nSpecimens photographed in place, not disturbed.",[-749723916,749723964,749724038,-749724086,-749724139,-749724197,749724247,749724291]],
+408396413:["2026-10-14T14:07","Phallus ravenelii","Ravenel's stinkhorn","",[-750705807,750705887,750705933,-750705985,-750706031,-750706062,750706107,-750706168]],
+408967118:["2026-10-17T11:01","Apioperdon pyriforme","Pear-shaped puffball","Dispersal method: my boot",[-751856380,-751856434,751856482,751856535]],
+410012355:["2026-10-04T09:53","Quercus rubra","Northern red oak","Red oak group: lobes pointed with bristle tips. Sinuses reach about halfway to the midrib, shallower than northern pin oak (Q. ellipsoidalis). Young branches have smooth gray bark. Appologies for the uncouth ID photo: hard not to react after seeing such a mushroom specimen.\nAmanita muscaria var. guessowii fruiting directly beneath this tree. Likely ectomycorrhizal partner.",[-753994494,-753994528,-753994555]],
+411204946:["2026-10-25T13:43","Phallus ravenelii","Ravenel's stinkhorn","",[-756420398,-756420445,756420477,756420535,756420563,756420583,-756420612,-756420641]],
+411205118:["2026-10-27T09:30","Pholiota aurivella","Golden pholiota","The mushroom had dessicated but with new precipitation it has lost its wrinkles and gained a fresh coat of slime.",[-756420801,756420836]],
+411412958:["2026-10-28T10:16","Pholiota aurivella","Golden pholiota","One day after the previous observation, the fruiting body has begun to rot. Color has shifted from orange to olive-brown, the scales are flattening and washing off, and the flesh is softening and splitting where the caps meet. Still slimy from the rain.",[-756842739,756842777,-756842680]],
+411772058:["2026-10-30T10:28","Pholiota aurivella","Golden pholiota","The fruiting body has fully begun decomposing. Unidentified green growth has begun, possibly mold.",[757561179,757561205,-757561226]],
+412858244:["2026-11-04T14:11","Pholiota spumosa","Slender pholiota","Viscid caps. Hollow stems. Fuzzy base. Grown in clusters in mulch under a young cultivated freeman maple. Spore print cinnamon brown.",[-759755158,759755192,-759755205,759755235,759755262,759755292,759755318,759755346,759755366,759755382,759755398,759755415]],
+413245827:["2026-11-06T14:53","Pholiota spumosa","Slender pholiota","Follow-up.",[760541127,760541139,760541158,760541173]],
+413378217:["2026-11-06T16:25","Pholiota squarrosa","Shaggy scalycap","Under Norway spruce. Red squirrel midden surrounding the spruce, with dyer's polypore growing from the same midden.",[760805079,760805112,760805130,760805151,-760805173,-760805195,760805218,760805246,-760805281]],
+413400285:["2026-11-07T12:49","Tamiasciurus hudsonicus","American red squirrel","Midden and feeding spots of Tamiasciurus hudsonicus under norway spruce. Two species of mushroom growing from this one miden.",[-760849444,-760849471,760849491,760849515,760849534,760849559,-760849582]],
+413400017:["2026-11-07T12:50","Phaeolus hispidoides","Dyer's polypore","Under Norway spruce (Picea abies).\nRed squirrel midden surrounding the spruce. Also growing from the same midden: shaggy scalycap.",[760848900,760848927]]
+};
+
+// Stories, in the order and groupings of the map. cover = observation whose first photo is the card image.
+const S = [
+ {g:"Golden trio",id:"shaggy-scalycap",n:"Shaggy scalycap",s:"Pholiota squarrosa",cover:407926539,o:[404201726,404201388,407926539,413378217,413400285,413400017]},
+ {g:"Golden trio",id:"slender-pholiota",n:"Slender pholiota",s:"Pholiota spumosa",cover:412858244,o:[412858244,413245827]},
+ {g:"Golden trio",id:"golden-pholiota",n:"Golden pholiota",s:"Pholiota aurivella",cover:404568078,o:[404568078,406258913,405318852,405319324,406190268,406652375,411205118,411412958,411772058]},
+ {g:"Tooth trio",id:"coral-tooth",n:"Coral tooth fungus",s:"Hericium coralloides",cover:404863900,o:[404863900,406439107,407929200]},
+ {g:"Tooth trio",id:"bears-head-tooth",n:"Bear's head tooth",s:"Hericium americanum",cover:404864120,o:[404864120,406439825,407930375]},
+ {g:"Tooth trio",id:"northern-tooth",n:"Northern tooth",s:"Climacodon septentrionalis",cover:407834792,o:[403994561,403994840,407931877,407834792]},
+ {g:"Funny trio",id:"slippery-jack",n:"Purple-veiled slippery jack",s:"Suillus luteus",cover:406442311,o:[404863558,406441839,406442095,406442311,406451182,406442454]},
+ {g:"Funny trio",id:"puffball",n:"Pear-shaped puffball",s:"Apioperdon pyriforme",tag:"Boot interaction",cover:408967118,o:[408967118]},
+ {g:"Funny trio",id:"phallus",n:"Stinkhorn egg",s:"Genus Phallus",cover:403997319,o:[403997319]},
+ {g:"Funny trio",id:"ravenels-stinkhorn",n:"Ravenel's stinkhorn",s:"Phallus ravenelii",cover:407919587,o:[407920498,407920767,407921838,407925409,407922832,407919587,408396413,411204946]},
+ {g:"Human",id:"human",n:"Human",s:"Homo sapiens",cover:406200623,o:[410012355,405789023,406200623]}
+];
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pid = p => Math.abs(p);
+const dk = id => O[id][0].slice(0,10);
+const dt = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); };
+const fShort = k => dt(k).toLocaleDateString("en-US",{month:"short",day:"numeric"});
+const fLong = k => dt(k).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+const fTime = id => { const [h, m] = O[id][0].slice(11,16).split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2,"0")} ${h < 12 ? "AM" : "PM"}`; };
+const byTime =(a,b) => O[a][0].localeCompare(O[b][0]);
+
+// group a list of observation ids into days
+const toDays = ids => { const m = new Map(); [...ids].sort(byTime).forEach(id => { const k = dk(id); if(!m.has(k)) m.set(k, []); m.get(k).push(id); }); return [...m].map(([k, o]) => ({k, o})); };
+
+const allIds = Object.keys(O).map(Number);
+const allDays = toDays(allIds);
+const nPhotos = allIds.reduce((t,id) => t + O[id][4].length, 0);
+$("stats").textContent = `${S.length} series ·${allIds.length} observations · ${nPhotos} photos · ${fShort(allDays[0].k)} – ${fShort(allDays[allDays.length-1].k)}`;
+
+// ---------- home ----------
+let mode = "species", pushed = false;
+const card = st => {
+  const days = toDays(st.o), first = days[0].k, last = days[days.length-1].k;
+  const n = st.o.reduce((t,id) => t + O[id][4].length, 0);
+  const span = first === last ? fShort(first) : `${fShort(first)} – ${fShort(last)}`;
+  return `<button class="card" data-s="${esc(st.id)}"><div class="im"><img loading="lazy" alt="" src="${SRC(pid(O[st.cover][4][0]),"medium")}"></div>
+    <div class="tx"><b>${esc(st.n)}</b><i>${esc(st.s)}</i><small>${days.length} ${days.length===1?"day":"days"} · ${n} photos · ${esc(span)}${st.tag?` · <span class="tag">${esc(st.tag)}</span>`:""}</small></div></button>`;
+};
+const renderHome = () => {
+  $("mSp").setAttribute("aria-pressed", mode==="species");
+  $("mDay").setAttribute("aria-pressed", mode==="day");
+  if (mode === "species") {
+    const groups = [...new Set(S.map(s => s.g))];
+    $("main").innerHTML = groups.map(g => `<h2>${esc(g)}</h2><div class="grid">${S.filter(s => s.g===g).map(card).join("")}</div>`).join("");
+  } else {
+    $("main").innerHTML = `<h2>Day by day</h2>` + allDays.map((d,i) => `<section class="day"><h3>${esc(fLong(d.k))}<span>${d.o.length} ${d.o.length===1?"observation":"observations"}</span></h3>
+      <div class="row">${d.o.map(id => `<button class="th" data-d="${i}" data-o="${id}"><img loading="lazy" alt="" src="${SRC(pid(O[id][4][0]),"medium")}"><span>${esc(O[id][2])}<br><small style="color:var(--dim)">${esc(fTime(id))}</small></span></button>`).join("")}</div></section>`).join("");
+  }
+};
+$("mSp").onclick = () => { mode = "species"; history.replaceState(null, "", location.pathname + location.search); renderHome(); };
+$("mDay").onclick = () => { mode = "day"; history.replaceState(null, "", "#by-day"); renderHome(); };
+$("main").addEventListener("click", e => {
+  const c = e.target.closest(".card"); if (c) { pushed = true; location.hash = c.dataset.s; return; }
+  const t = e.target.closest(".th"); if (t) openViewer({title:"Fall 2026, day by day", sub:"All observations in date order", days: allDays, hash:"by-day"}, +t.dataset.o);
+});
+
+// ---------- viewer ----------
+let cur = null, slides = [], idx = -1;
+const track = $("track");
+const openViewer = (seq, startObs) => {
+  cur = seq; slides = [];
+  seq.days.forEach((d, di) => d.o.forEach(id => O[id][4].forEach((p, pi) => slides.push({di, id, p: pid(p), pi}))));
+  $("vTitle").textContent = seq.title; $("vSub").textContent = seq.sub;
+  track.innerHTML = slides.map((s, i) => `<figure class="slide"><img alt="${esc(O[s.id][2])}, photo ${s.pi+1}" ${Math.abs(i) < 3 ? "" : 'loading="lazy"'} decoding="async"
+      src="${SRC(s.p,"large")}" srcset="${SRC(s.p,"large")} 1024w, ${SRC(s.p,"original")} 2048w" sizes="100vw"></figure>`).join("");
+  $("days").innerHTML = seq.days.map((d, i) => {
+    const n = d.o.reduce((t,id) => t + O[id][4].length, 0);
+    return `<button class="chip" data-i="${i}"><b>${esc(fShort(d.k))}</b><small>${n} photo${n===1?"":"s"}</small></button>`;
+  }).join("");
+  $("v").hidden = false; document.body.style.overflow = "hidden";
+  idx = -1;
+  const start = Math.max(0, startObs ? slides.findIndex(s => s.id === startObs) : 0);
+  requestAnimationFrame(() => { go(start, false); update(); track.focus({preventScroll:true}); });
+};
+const closeViewer = () => { $("v").hidden = true; document.body.style.overflow = ""; track.innerHTML = ""; cur = null; };
+const go = (i, smooth = true) => {
+  i = Math.max(0, Math.min(slides.length-1, i));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // smooth only for neighbours: snap points stop long smooth scrolls partway
+  track.scrollTo({left: i * track.clientWidth, behavior: smooth && !reduce && Math.abs(i - idx) === 1 ? "smooth" : "auto"});
+};
+const update = () => {
+  if (!cur || !slides.length) return;
+  const i = Math.max(0, Math.min(slides.length-1, Math.round(track.scrollLeft / track.clientWidth)));
+  if (i === idx) return; idx = i;
+  const s = slides[i], d = cur.days[s.di], ob = O[s.id];
+  const dayPhotos = slides.filter(x => x.di === s.di), k = dayPhotos.indexOf(s);
+  $("ct").textContent = `${i+1} / ${slides.length}`;
+  $("prog").innerHTML = dayPhotos.length > 1 ? dayPhotos.map((_, j) => `<i class="${j===k?"on":""}"></i>`).join("") : "";
+  $("who").innerHTML = `${esc(ob[2])} <i>${esc(ob[1])}</i>`;
+  $("when").textContent = `${fLong(d.k)} · day ${s.di+1} of ${cur.days.length} · photo ${k+1} of ${dayPhotos.length}`;
+  const note = $("note"); note.textContent = ob[3]; note.classList.remove("open"); note.hidden = !ob[3];
+  $("link").href = `https://www.inaturalist.org/observations/${s.id}`;
+  [...$("days").children].forEach((c, j) => c.setAttribute("aria-current", j === s.di));
+  const chip = $("days").children[s.di]; if (chip) chip.scrollIntoView({inline:"center", block:"nearest", behavior:"auto"});
+  $("prev").disabled = i === 0; $("next").disabled = i === slides.length-1;
+};
+let raf = 0;
+track.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); }, {passive:true});
+const resizeObs = new ResizeObserver(() => { if (cur && idx >= 0) { const keep = idx; idx = -1; track.scrollLeft = keep * track.clientWidth; update(); } });
+resizeObs.observe(track);
+$("prev").onclick = () => go(idx-1);
+$("next").onclick = () => go(idx+1);
+$("days").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) go(slides.findIndex(s => s.di === +c.dataset.i)); });
+$("note").onclick = e => e.currentTarget.classList.toggle("open");
+$("close").onclick = () => {
+  if (location.hash && location.hash !== "#by-day") {
+    if (pushed) { pushed = false; history.back(); }
+    else { history.replaceState(null, "", location.pathname + location.search); closeViewer(); renderHome(); }
+  } else closeViewer();
+};
+document.addEventListener("keydown", e => {
+  if ($("v").hidden) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); go(idx+1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); go(idx-1); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); const s = slides[idx]; const j = slides.findIndex(x => x.di === s.di+1); if (j >= 0) go(j); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); const s = slides[idx]; const j = slides.findIndex(x => x.di === s.di-1); if (j >= 0) go(j); }
+  else if (e.key === "Escape") $("close").click();
+});
+
+// ---------- routing: #<species-id> opens that series (one QR code per wall cluster), #by-day opens the day list ----------
+const route = () => {
+  const h = location.hash.slice(1);
+  const st = S.find(s => s.id === h);
+  if (st) { if (mode !== "species") { mode = "species"; renderHome(); } openViewer({title: st.n, sub: st.s, days: toDays(st.o)}); return; }
+  if (!$("v").hidden) closeViewer();
+  const want = h === "by-day" ? "day" : "species";
+  if (want !== mode || !$("main").innerHTML) { mode = want; renderHome(); }
+};
+window.addEventListener("hashchange", route);
+route();
+}
+</script>
+</body>
+</html>
