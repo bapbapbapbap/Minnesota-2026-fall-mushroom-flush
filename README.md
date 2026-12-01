@@ -7,6 +7,8 @@ Wikimedia Commons: [Manly unicorn 496](https://commons.wikimedia.org/wiki/User:M
 - **Map / portfolio:** [`index.html`](index.html). Photos load from iNaturalist.
 - **The series and how they got to Commons:** [`notes.md`](notes.md)
 - **Full-resolution photos:** [Fall 2026 time series on Wikimedia Commons](https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series)
+- **Same full-resolution files, mirrored here:** [`photos/`](photos/) (194 JPEGs, Samsung Galaxy S24 Ultra, GPS kept).
+  [`photos.csv`](photos.csv) maps each file to its Commons page, iNaturalist photo and observation.
 
 ## Scripts
 
