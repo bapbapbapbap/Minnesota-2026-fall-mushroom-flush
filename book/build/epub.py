@@ -1,4 +1,4 @@
-"""EPUB, book v4. Run after prep.py and build.py:  python3 epub.py <screen.pdf from build.py> [out.epub]
+"""EPUB, book v5. Run after prep.py and build.py:  python3 epub.py <screen.pdf from build.py> [out.epub]
 The cover is page 1 of that PDF (needs pdftoppm). BOOK_WORK and PORTFOLIO as for build.py."""
 import json,re,os,csv,zipfile,uuid,html,io,sys,subprocess
 from datetime import date,datetime,timezone
@@ -33,7 +33,7 @@ STORY=json.load(open(f'{_HERE}/stories.json',encoding='utf-8'))
 GRADES=json.load(open(f'{_HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['research'])
 _gd=date.fromisoformat(GRADES['as_of']); GDATE=f"{_gd.strftime('%B')} {_gd.day}, {_gd.year}"
 BLIPS={k:v for k,v in json.load(open(f'{_HERE}/blips.json',encoding='utf-8')).items() if not k.startswith('_')}
-VERSION='Version 4, December 2026.'
+VERSION='Version 5, December 2026.'
 TITLE="Fall Flush at Saint John's Arboretum (2026)"
 REPO='github.com/bapbapbapbap/fall-flush-saint-johns-arboretum'
 DOI='10.5281/zenodo.24735471'   # concept DOI: always resolves to the newest version
@@ -190,20 +190,25 @@ for gi,g in enumerate(GROUPS):
 <p class="kicker">{E(g)}</p><h1>{E(s["n"])}</h1><p class="ssci"><i>{E(s["s"])}</i>{tag}</p>
 <p class="stats">{len(obs)} visit{"s" if len(obs)>1 else ""} · {span}, 2026 · {nph} photos taken, {sum(len(picks(x)) for x in obs)} shown</p>
 <div class="sstory">{sparas(s["id"])}{blips(s["id"])}</div>
-<div class="timeline">{"".join(tl)}</div></section>''']
+{f'<div class="timeline">{"".join(tl)}</div>' if len(obs)>1 else ''}</section>''']
         for k,o in enumerate(obs,1):
             sci,common,note=O[o][1],O[o][2],note_of(o); ph=picks(o); daytxt=f'DAY {dayn(o,obs)} · ' if len(obs)>1 else ''
             notes=''.join(f'<p>{E(x)}</p>' for x in note.strip().split('\n') if x.strip())
             imgs=fig(ph[0],'hero')
             if len(ph)>1: imgs+='<div class="pair">'+''.join(f'<div class="cell">{fig(p,"detail")}</div>' for p in ph[1:])+'</div>'
-            links=f'<a href="https://www.inaturalist.org/observations/{o}">iNaturalist observation {o}</a>'
-            if o in COMMONS: links+=f' · <a href="{COMMONS[o]}">Full resolution on Wikimedia Commons</a>'
-            b.append(f'''<section class="obs" id="o{o}">
-{f'<p class="dayn"><span>DAY</span> {dayn(o,obs)}</p>' if len(obs)>1 else ''}<p class="meta">{E(fdate(o).upper())}, 2026 · {E(ftime(o))} · VISIT {k} OF {len(obs)}</p>
-<h2>{E(common)}</h2><p class="sci"><i>{E(sci)}</i>{" · research grade" if o in RG else ""}</p>
+            links=f' · <a href="https://www.inaturalist.org/observations/{o}">iNaturalist</a>'
+            if o in COMMONS: links+=f' · <a href="{COMMONS[o]}">Commons</a>'
+            # header kept to a few lines so it shares the first screen with the lead photo; notes follow the photo
+            dn=f'<span class="dayn"><span>DAY</span>{dayn(o,obs)}</span>' if len(obs)>1 else ''
+            hero=fig(ph[0],'hero'); rest=''
+            if len(ph)>1: rest=f'<div class="pair{" one" if len(ph)==2 else ""}">'+''.join(f'<div class="cell">{fig(p,"detail")}</div>' for p in ph[1:])+'</div>'
+            cont=len(obs)==1   # a single visit carries on under its opener, on the same screen
+            b.append(f'''<section class="obs{" cont" if cont else ""}" id="o{o}">
+<div class="vhead">{dn}<p class="meta">{E(fdate(o).upper())}, 2026 · {E(ftime(o))} · VISIT {k} OF {len(obs)}{links}</p>
+<h2>{E(common)}</h2><p class="sci"><i>{E(sci)}</i>{" · research grade" if o in RG else ""}</p></div>
+<div class="photos">{hero}</div>
 <div class="notes">{notes}</div>
-<div class="photos">{imgs}</div>
-<p class="links">{links}</p></section>''')
+<div class="photos">{rest}</div></section>''')
         if s['id'] in LAYOUT['plates']: b.append(plate(s['id']))
         files[fn]=(s['n'],page(s['n'],'\n'.join(b)),''); order.append(fn); sub.append((fn,s['n']))
     nav_items.append((gname,g,sub))
@@ -264,13 +269,13 @@ a{color:#8a5f10;text-decoration:none}
 .opener{page-break-before:always;break-before:page}.kicker,.meta{font-family:"Figtree",sans-serif;font-weight:bold;font-size:.7em;letter-spacing:.12em;color:#9c6d14;text-transform:uppercase;margin:0}
 .opener h1{font-size:2.3em;margin:.15em 0 0}.ssci{font-size:1.15em;color:#5e655a;margin:.1em 0 .6em}.stats{font-family:"Figtree",sans-serif;font-size:.8em;color:#666;border-bottom:1px solid #ddd;padding-bottom:.8em}
 .timeline{margin-top:1em}.tl{display:inline-block;width:31%;margin:0 1% 1em 0;vertical-align:top;color:inherit}.tl img{width:100%;display:block}.tdate{display:block;font-family:"Figtree",sans-serif;font-weight:bold;font-size:.65em;letter-spacing:.1em;color:#9c6d14;margin-top:.3em}.tname{display:block;font-style:italic;font-size:.72em;color:#666}
-.obs{page-break-before:always;break-before:page}.dayn{font-family:"Literata Display",serif;font-size:3.2em;line-height:1;margin:0 0 .1em}.dayn span{font-family:"Figtree",sans-serif;font-weight:bold;font-size:.2em;letter-spacing:.15em;color:#9c6d14;vertical-align:top}.obs h2{font-size:1.75em;margin:.15em 0 0}.sci{color:#5e655a;margin:0 0 .8em}
-.notes p{margin:0 0 .35em;font-size:.92em}.photos{margin:1em 0 .6em}.hero{width:100%;display:block}.pair{margin-top:2%}.cell{display:inline-block;width:49%;vertical-align:top}.cell+.cell{margin-left:2%}.detail{width:100%;display:block}
+.obs{page-break-before:always;break-before:page}.obs.cont{page-break-before:auto;break-before:auto;margin-top:1.2em}.vhead{overflow:hidden}.one .cell{width:100%}.one .detail{max-height:72vh;width:auto;max-width:100%;margin:0 auto}.dayn{float:left;font-family:"Literata Display",serif;font-size:2.6em;line-height:.95;margin:0 .3em 0 0}.dayn span{display:block;font-family:"Figtree",sans-serif;font-weight:bold;font-size:.22em;letter-spacing:.15em;color:#9c6d14;line-height:1.4}.obs h2{font-size:1.45em;margin:.05em 0 0}.sci{color:#5e655a;margin:0;font-size:.9em}.meta a{color:#9c6d14;text-decoration:underline}
+.notes p{margin:0 0 .35em;font-size:.92em}.photos{margin:.5em 0 0}.hero{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;margin:0 auto}.pair{margin-top:.3em}.cell{display:inline-block;width:49%;vertical-align:top}.cell:nth-child(2n){margin-left:2%}.detail{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain}
 .plate{page-break-before:always;break-before:page;background:#141b16;padding:1.2em;margin:0 -4%}.plate .kicker{color:#c9963a;margin-top:.6em}.plategrid{margin:.4em 0 .8em}.pt{display:inline-block;width:31%;margin:0 1% .8em 0;vertical-align:top}.pt img{width:100%;display:block}.plate .tdate{color:#c9963a}.plate .tfig{color:#8f978b}
 .links{font-family:"Figtree",sans-serif;font-size:.75em;color:#666}
 table.ix{border-collapse:collapse;width:100%;font-size:.78em;margin-bottom:1em}table.ix td{padding:.15em .4em .15em 0;vertical-align:top}table.ix .d{font-family:"Figtree",sans-serif;color:#666;white-space:nowrap}table.ix .u{font-family:"Figtree",sans-serif;font-size:.9em}
 h3{font-family:"Literata Display",serif;font-weight:normal;font-size:1.15em;margin:1.2em 0 .1em}.ixg{font-family:"Figtree",sans-serif;font-size:.55em;letter-spacing:.1em;text-transform:uppercase;color:#888}.ixc{font-family:"Figtree",sans-serif;font-size:.75em;margin:0 0 .3em}.ixtop{font-family:"Figtree",sans-serif;font-size:.85em}
-span.fig{display:block;font-family:"Figtree",sans-serif;font-size:.6em;color:#888;margin:.15em 0 .4em}.tfig{font-weight:normal;color:#888;letter-spacing:0}
+span.fig{display:block;font-family:"Figtree",sans-serif;font-size:.55em;color:#999;margin:.1em 0 .25em;line-height:1.2}.photos>span.fig{text-align:center}.tfig{font-weight:normal;color:#888;letter-spacing:0}
 ol.figs{font-size:.8em;padding-left:2.2em}ol.figs li{margin-bottom:.7em}ol.figs .src{font-family:"Figtree",sans-serif;font-size:.85em;color:#666;word-break:break-all}
 .blip{font-size:.8em;color:#5e655a;margin:.6em 0}.bsrc{font-family:"Figtree",sans-serif;font-size:.85em}ul.bsrcs{font-size:.8em;padding-left:1.2em}ul.bsrcs li{margin-bottom:.5em;word-break:break-all}
 nav#toc ol{list-style:none;padding-left:0}nav#toc ol ol{padding-left:1.2em;font-size:.92em}

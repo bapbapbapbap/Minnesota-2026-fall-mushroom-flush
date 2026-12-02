@@ -1,4 +1,4 @@
-# Map of Saint John's Arboretum Mycology Timeseries — Fall 2026
+# Fall Flush at Saint John's Arboretum (2026)
 
 *by Jacob Hadjiyanis*
 
