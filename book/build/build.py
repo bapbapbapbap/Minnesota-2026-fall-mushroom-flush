@@ -204,6 +204,12 @@ def shapes(asp,idx,hero):
                     if not cb: return pl,hh
                     sub,yb=lay_rows(rest[k:],ri[k:],cb,W,hh+VG); return pl+sub,yb
                 R.append(f)
+    for cut in comps(len(rest)):                           # lead photo full width, the rest in narrower rows centred under it
+        for fr in (0.5,0.6,0.7,0.8):
+            def f(W,cut=cut,fr=fr):
+                hh=W/a0; sub,yb=lay_rows(rest,ri,cut,W*fr,hh+VG); dx=W*(1-fr)/2
+                return [(idx[0],0,0,W,hh)]+[(p,x+dx,y,w,h) for p,x,y,w,h in sub],yb
+            R.append(f)
     if len(rest)<=3:                                       # lead photo large, the rest in a narrower column, bottoms aligned
         for fr in (0.24,0.28,0.33,0.38,0.44):
             def f(W,fr=fr):
