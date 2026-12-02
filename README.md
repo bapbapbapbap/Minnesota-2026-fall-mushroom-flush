@@ -10,16 +10,18 @@ This repository is the project's home: the book, the photos, and everything used
 
 ## The book
 
-**[Download the print PDF and EPUB (book v3)](https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush/releases/tag/book-v3)**
+**[Download the print PDF, screen PDF and EPUB (book v3)](https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush/releases/tag/book-v3)**
 
 *Map of Saint John's Arboretum Mycology Timeseries, Fall 2026* (short title *Arboretum Mycology, Fall 2026*),
 by Jacob Hadjiyanis, assisted by Claude. Not for sale; free to download, print and share.
+DOI: [10.5281/zenodo.24735472](https://doi.org/10.5281/zenodo.24735472) (archived on Zenodo).
 
 - 174 photos across 46 visits, laid out several visits to a page. Each visit is dated and counted in days from the first
   visit of its series; each series opens with an introduction.
 - Every photo has a figure number. The Image sources list at the back gives each figure's iNaturalist photo and
   Wikimedia Commons file.
 - Print PDF: 8.5×11 in, 54 pages, with bleed (8.625×11.25 in), ready for a print shop or print-on-demand.
+- Screen PDF: the same 54 pages trimmed to 8.5×11 in, without bleed, for reading on a screen or printing at home.
 - Visits whose identification is research grade on iNaturalist are marked as such, with the date checked in the colophon (`book/build/grades.json`; refresh with `python grades.py`).
 - Four short cited notes in the series openers; their sources are listed in the Index of links (`book/build/blips.json`).
 - Earlier versions: [book v2](https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush/releases/tag/book-v2) (same layout, without the marks and notes); first edition (76 pages, up to three photos per visit): [book v1](https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush/releases/tag/book-v1).

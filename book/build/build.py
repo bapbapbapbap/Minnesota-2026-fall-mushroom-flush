@@ -45,6 +45,7 @@ STORY=json.load(open(f'{HERE}/stories.json',encoding='utf-8'))
 GRADES=json.load(open(f'{HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['research'])
 BLIPS={k:v for k,v in json.load(open(f'{HERE}/blips.json',encoding='utf-8')).items() if not k.startswith('_')}
 VERSION='Version 3, December 2026.'
+DOI='10.5281/zenodo.24735472'
 def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',esc(t))
 def blip_html(b): return ital(b['text'])+'<br/><font name="Fig" size="7">\u2014 '+'; '.join(ital(l) for l,_ in b['sources'])+'</font>'
 def blip_sources():
@@ -429,6 +430,7 @@ def build(path,pm):
      "Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.",
      "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
      f"Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {date.fromisoformat(GRADES['as_of']).strftime('%B')} {date.fromisoformat(GRADES['as_of']).day}, {date.fromisoformat(GRADES['as_of']).year}; other visits carry the photographer's identification. The QR code on each visit shows its current status.",
+     f"DOI: doi.org/{DOI}",
      "Project files, scripts and source for this book: github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush",
      f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
      f"Cover: Fig. {FIG[abs(O[405318852][4][0])]}, golden pholiota, October 2, 2026."]

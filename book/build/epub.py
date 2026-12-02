@@ -29,6 +29,7 @@ GRADES=json.load(open(f'{_HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['
 _gd=date.fromisoformat(GRADES['as_of']); GDATE=f"{_gd.strftime('%B')} {_gd.day}, {_gd.year}"
 BLIPS={k:v for k,v in json.load(open(f'{_HERE}/blips.json',encoding='utf-8')).items() if not k.startswith('_')}
 VERSION='Version 3, December 2026.'
+DOI='10.5281/zenodo.24735472'
 def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',E(t))
 def blips(key): return ''.join(f'<p class="blip">{ital(b["text"])} <span class="bsrc">\u2014 '+'; '.join(f'<a href="{E(u)}">{ital(l)}</a>' for l,u in b['sources'])+'</span></p>' for b in BLIPS.get(key,[]))
 def sparas(key): return ''.join(f'<p>{E(p.strip())}</p>' for p in re.sub(r'\{page:[^}]+\}','later in this book',STORY.get(key,'')).split('\n\n') if p.strip())
@@ -115,7 +116,7 @@ col=f'''<section class="colophon" epub:type="copyright-page">
 <h1 class="title">Map of Saint John's Arboretum Mycology Timeseries</h1>
 <p class="subtitle">Fall 2026</p>
 <p class="byline">By Jacob Hadjiyanis, assisted by Claude</p>
-<p>{VERSION}</p>
+<p>{VERSION} DOI: <a href="https://doi.org/{DOI}">doi.org/{DOI}</a></p>
 <p>Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.</p>
 <p>Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.</p>
 <p>Each observation links to its record on iNaturalist (observer: <a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">ieatfrogsandbugsanddirt</a>), where identifications, locations and every photo of the visit live. Full-resolution photographs are on <a href="{SERIES_ROOT}">Wikimedia Commons</a> as User:Manly unicorn 496. All links are listed in the Index of links at the back.</p>
