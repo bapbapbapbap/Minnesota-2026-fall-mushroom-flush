@@ -476,13 +476,14 @@ def timemap(bk,story,l,W,ybot,ylim):
         c.linkRect('',f'o:{o}',(x,ythumb,x+side,ythumb+th),relative=0)
         bk.text(x,ythumb-9,fdate(o).upper(),'FigS',6,GOLD,cs=0.5)
         c.setFont('Fig',6); c.setFillColor(DIM); c.drawRightString(x+side,ythumb-9,f'p. {bk.pm.get("o:"+str(o),"")}')
-        nm=O[o][2]
+        nm=subj(o)
         if nm.lower()!=story['n'].lower():
             c.setFont('Ital',6.4); t2=nm
             while c.stringWidth(t2,'Ital',6.4)>side and len(t2)>4: t2=t2[:-2]+'…'
             c.setFillColor(DIM); c.drawString(x,ythumb-17,t2)
 
 # ---------- dividers, cover ----------
+def subj(o): return LAYOUT.get('subjects',{}).get(str(o),O[o][2])
 def o_of(p): return next(k for k,v in PH_OF.items() if p in v)
 SUPPORT={406258913,406451182,407925409,413400285,404201726,413400017,403994840,410012355,406200623}
 DIVIDER={'Peak fall colors 2026':749742814,'Stinky dick':750706107}
@@ -535,10 +536,10 @@ def lapse_rows():
         for st in [x for x in S if x['g']==g]:
             names=[]
             for o in st['o']:
-                if O[o][2] not in names: names.append(O[o][2])
+                if subj(o) not in names: names.append(subj(o))
             names.sort(key=lambda n_: n_.lower()!=st['n'].lower())
             for nm in names:
-                obs=[o for o in st['o'] if O[o][2]==nm]
+                obs=[o for o in st['o'] if subj(o)==nm]
                 if len(obs)>1 and nm!='Human': rows.append((nm,obs))
     return rows
 def sqc(p,px,z=0.9):

@@ -29,6 +29,7 @@ for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-
     if r['Status']=='uploaded': CFILE[r['File'].split('_')[0]]='commons.wikimedia.org/wiki/File:'+r['Title'].replace(' ','_')
 SUPPORT={406258913,406451182,407925409,413400285,404201726,413400017,403994840,410012355,406200623}
 def picks(oid): return PH_OF[oid]
+def subj(o): return LAYOUT.get('subjects',{}).get(str(o),O[o][2])
 STORY=json.load(open(f'{_HERE}/stories.json',encoding='utf-8'))
 GRADES=json.load(open(f'{_HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['research'])
 _gd=date.fromisoformat(GRADES['as_of']); GDATE=f"{_gd.strftime('%B')} {_gd.day}, {_gd.year}"
@@ -110,9 +111,9 @@ def lapse(st):
     """each subject followed across more than one visit in series st: (name, visits)"""
     names=[]
     for o in st['o']:
-        if O[o][2] not in names: names.append(O[o][2])
+        if subj(o) not in names: names.append(subj(o))
     names.sort(key=lambda n_: n_.lower()!=st['n'].lower())
-    return [(nm,[o for o in st['o'] if O[o][2]==nm]) for nm in names if nm!='Human' and sum(O[o][2]==nm for o in st['o'])>1]
+    return [(nm,[o for o in st['o'] if subj(o)==nm]) for nm in names if nm!='Human' and sum(subj(o)==nm for o in st['o'])>1]
 def plate(sid):
     """time-lapse plate closing a series, as in print"""
     spec=LAYOUT['plates'][sid]; groups=[]
@@ -182,7 +183,7 @@ for gi,g in enumerate(GROUPS):
         nph=sum(len(O[o][4]) for o in obs)
         tl=[]
         for o in obs:
-            h=abs(O[o][4][0]); IMGS.add(ethumb(h)); nm=O[o][2]
+            h=abs(O[o][4][0]); IMGS.add(ethumb(h)); nm=subj(o)
             lab=f'<span class="tdate">{E(fdate(o))} <span class="tfig">Fig. {FIG[h]}</span></span>'+(f'<span class="tname">{E(nm)}</span>' if nm.lower()!=s['n'].lower() else '')
             tl.append(f'<a class="tl" href="#o{o}"><img src="../images/t_{h}.jpg" alt="{E(nm)}, {E(fdate(o))}"/>{lab}</a>')
         tag=f' · {E(s["tag"])}' if s.get('tag') else ''
