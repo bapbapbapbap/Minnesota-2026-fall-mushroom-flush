@@ -42,6 +42,21 @@ for s in S:
     if s['g'] not in GROUPS: GROUPS.append(s['g'])
 PICKS={int(k):v for k,v in json.load(open(f'{HERE}/picks.json')).items() if not k.startswith('_')}
 STORY=json.load(open(f'{HERE}/stories.json',encoding='utf-8'))
+GRADES=json.load(open(f'{HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['research'])
+BLIPS={k:v for k,v in json.load(open(f'{HERE}/blips.json',encoding='utf-8')).items() if not k.startswith('_')}
+VERSION='Version 3, December 2026.'
+DOI='10.5281/zenodo.24735472'
+def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',esc(t))
+def blip_html(b): return ital(b['text'])+'<br/><font name="Fig" size="7">\u2014 '+'; '.join(ital(l) for l,_ in b['sources'])+'</font>'
+def blip_sources():
+    seen={}
+    for k in BLIPS:
+        for b in BLIPS[k]:
+            for l,u in b['sources']: seen.setdefault(u,l)
+    return [(l,u) for u,l in seen.items()]
+def sci_line(oid):
+    """scientific name, marked when the visit is research grade on iNaturalist (see grades.json)"""
+    return esc(O[oid][1])+('   \u00b7   <font name="Body">research grade</font>' if oid in RG else '')
 FIX=[("Appologies","Apologies"),("Scot's pine","Scots pine")]
 def note_of(oid):
     t=O[oid][3]
@@ -185,7 +200,7 @@ class Visit:
     def header(v,W):
         tw=W-QS-0.18*inch; h=11
         h+=Paragraph(esc(O[v.oid][2]),ST_T).wrap(tw,9999)[1]+1
-        h+=Paragraph(esc(O[v.oid][1]),ST_S).wrap(tw,9999)[1]
+        h+=Paragraph(sci_line(v.oid),ST_S).wrap(tw,9999)[1]
         n=note_of(v.oid).strip()
         nh=Paragraph('<br/>'.join(esc(x) for x in n.split('\n')),ST_N).wrap(tw,9999)[1]+5 if n else 0
         return max(h+nh,QS+10)+0.1*inch
@@ -203,7 +218,7 @@ class Visit:
         bk.text(l,ytop-7,meta,'FigS',7.2,GOLD,cs=0.8)
         y=ytop-11
         y-=bk.para(esc(o[2]),l,y,tw,ST_T)+1
-        y-=bk.para(esc(o[1]),l,y,tw,ST_S)
+        y-=bk.para(sci_line(oid),l,y,tw,ST_S)
         nt=note_of(oid).strip()
         if nt: y-=5; y-=bk.para('<br/>'.join(esc(x) for x in nt.split('\n')),l,y,tw,ST_N)
         y=min(y,ytop-QS-10)-0.1*inch
@@ -268,6 +283,7 @@ def arrange(visits,W,H):
     return best
 
 ST_STORY=ParagraphStyle('st',fontName='Body',fontSize=10.3,leading=15,textColor=INK,spaceAfter=6)
+ST_BLIP=ParagraphStyle('bl',fontName='Body',fontSize=8.6,leading=12.4,textColor=DIM,spaceAfter=6)
 def story_paras(bk,key):
     t=STORY.get(key,'').strip()
     t=re.sub(r'\{page:([^}]+)\}',lambda m:str(bk.pm.get(m.group(1),'00')),t)
@@ -302,7 +318,11 @@ def story_header(bk,story,l,ytop,W,draw=True):
         for p in ps:
             if draw: bk.para(p,l,y,tw,ST_STORY)
             y-=Paragraph(p,ST_STORY).wrap(tw,9999)[1]+ST_STORY.spaceAfter
-        y-=6
+    for b in BLIPS.get(story['id'],[]):
+        bh=blip_html(b)
+        if draw: bk.para(bh,l,y,tw*0.86,ST_BLIP)
+        y-=Paragraph(bh,ST_BLIP).wrap(tw*0.86,9999)[1]+ST_BLIP.spaceAfter
+    if ps or BLIPS.get(story['id']): y-=6
     if len(obs)>1:
         side=min((W-G*(len(obs)-1))/len(obs),0.95*inch)
         if draw:
@@ -405,14 +425,16 @@ def build(path,pm):
     l,r,b,t=bk.box(); W=r-l
     cs=ParagraphStyle('k',fontName='Body',fontSize=9,leading=13.5,textColor=INK,spaceAfter=7)
     txt=["<b>Map of Saint John's Arboretum Mycology Timeseries, Fall 2026</b>",
-     "By Jacob Hadjiyanis, assisted by Claude.",
+     "By Jacob Hadjiyanis, assisted by Claude. "+VERSION,
      "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
      "Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.",
      "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
+     f"Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {date.fromisoformat(GRADES['as_of']).strftime('%B')} {date.fromisoformat(GRADES['as_of']).day}, {date.fromisoformat(GRADES['as_of']).year}; other visits carry the photographer's identification. The QR code on each visit shows its current status.",
+     f"DOI: doi.org/{DOI}",
      "Project files, scripts and source for this book: github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush",
      f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
      f"Cover: Fig. {FIG[abs(O[405318852][4][0])]}, golden pholiota, October 2, 2026."]
-    yy=b+3.4*inch
+    yy=b+max(3.4*inch,sum(Paragraph(p,cs).wrap(W*0.8,9999)[1]+7 for p in txt))
     for p in txt: yy-=bk.para(p,l,yy,W*0.8,cs)+7
     bk.end(num=False)
     # 3 contents
@@ -485,6 +507,15 @@ def build(path,pm):
                 c.setFillColor(DIM); c.drawRightString(r,y,'p. '+str(pm.get(f'o:{oid}','')))
                 y-=12.5
             y-=11
+    srcs=blip_sources()
+    if srcs:
+        if y-30-22*len(srcs)<b: bk.end(); l,r,b,y=idxpage(False)
+        bk.text(l,y,'Sources for the notes in the series openers','Disp',12.5,INK); y-=15
+        for lab,u in srcs:
+            c.setFont('Body',8); c.setFillColor(INK); c.drawString(l,y,re.sub(r'\*(.+?)\*',r'\1',lab)); y-=10
+            uu=u.replace('https://',''); fs=7.2
+            while c.stringWidth(uu,'Fig',fs)>r-l and fs>5: fs-=0.1
+            c.setFont('Fig',fs); c.setFillColor(GOLD); c.drawString(l,y,uu); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=12
     bk.end()
     # image sources, two columns
     l,r,b,t=bk.box(); c.bookmarkPage('figs'); c.addOutlineEntry('Image sources','figs',0); bk.mark('figs')

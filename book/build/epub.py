@@ -25,6 +25,13 @@ def picks(oid):
     ph=[abs(p) for p in O[oid][4]]
     return [ph[i] for i in PICKS.get(oid,[0]) if i<len(ph)]
 STORY=json.load(open(f'{_HERE}/stories.json',encoding='utf-8'))
+GRADES=json.load(open(f'{_HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['research'])
+_gd=date.fromisoformat(GRADES['as_of']); GDATE=f"{_gd.strftime('%B')} {_gd.day}, {_gd.year}"
+BLIPS={k:v for k,v in json.load(open(f'{_HERE}/blips.json',encoding='utf-8')).items() if not k.startswith('_')}
+VERSION='Version 3, December 2026.'
+DOI='10.5281/zenodo.24735472'
+def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',E(t))
+def blips(key): return ''.join(f'<p class="blip">{ital(b["text"])} <span class="bsrc">\u2014 '+'; '.join(f'<a href="{E(u)}">{ital(l)}</a>' for l,u in b['sources'])+'</span></p>' for b in BLIPS.get(key,[]))
 def sparas(key): return ''.join(f'<p>{E(p.strip())}</p>' for p in re.sub(r'\{page:[^}]+\}','later in this book',STORY.get(key,'')).split('\n\n') if p.strip())
 FIX=[("Appologies","Apologies"),("Scot's pine","Scots pine")]
 def note_of(o):
@@ -109,9 +116,11 @@ col=f'''<section class="colophon" epub:type="copyright-page">
 <h1 class="title">Map of Saint John's Arboretum Mycology Timeseries</h1>
 <p class="subtitle">Fall 2026</p>
 <p class="byline">By Jacob Hadjiyanis, assisted by Claude</p>
+<p>{VERSION} DOI: <a href="https://doi.org/{DOI}">doi.org/{DOI}</a></p>
 <p>Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.</p>
 <p>Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.</p>
 <p>Each observation links to its record on iNaturalist (observer: <a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">ieatfrogsandbugsanddirt</a>), where identifications, locations and every photo of the visit live. Full-resolution photographs are on <a href="{SERIES_ROOT}">Wikimedia Commons</a> as User:Manly unicorn 496. All links are listed in the Index of links at the back.</p>
+<p>Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {GDATE}; other visits carry the photographer's identification. The link on each visit shows its current status.</p>
 <p>Project files, scripts and source for this book: <a href="https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush">github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush</a></p>
 <p>This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Each visit carries its date, time, and the number of days since the first visit in its series. Every photograph carries a figure number; the <a href="figures.xhtml">Image sources</a> list at the back gives each figure's iNaturalist and Wikimedia Commons link.</p>
 <p>Cover: Fig. {FIG[abs(O[405318852][4][0])]}, golden pholiota, October 2, 2026.</p>
@@ -148,7 +157,7 @@ for gi,g in enumerate(GROUPS):
         b=[f'''<section class="opener" epub:type="chapter" id="top">
 <p class="kicker">{E(g)}</p><h1>{E(s["n"])}</h1><p class="ssci"><i>{E(s["s"])}</i>{tag}</p>
 <p class="stats">{len(obs)} visit{"s" if len(obs)>1 else ""} · {span}, 2026 · {nph} photos taken, {sum(len(picks(x)) for x in obs)} shown</p>
-<div class="sstory">{sparas(s["id"])}</div>
+<div class="sstory">{sparas(s["id"])}{blips(s["id"])}</div>
 <div class="timeline">{"".join(tl)}</div></section>''']
         for k,o in enumerate(obs,1):
             sci,common,note=O[o][1],O[o][2],note_of(o); ph=picks(o); daytxt=f'DAY {dayn(o,obs)} · ' if len(obs)>1 else ''
@@ -159,7 +168,7 @@ for gi,g in enumerate(GROUPS):
             if o in COMMONS: links+=f' · <a href="{COMMONS[o]}">Full resolution on Wikimedia Commons</a>'
             b.append(f'''<section class="obs" id="o{o}">
 <p class="meta">{E(fdate(o).upper())}, 2026 · {E(ftime(o))} · {daytxt}VISIT {k} OF {len(obs)}</p>
-<h2>{E(common)}</h2><p class="sci"><i>{E(sci)}</i></p>
+<h2>{E(common)}</h2><p class="sci"><i>{E(sci)}</i>{" · research grade" if o in RG else ""}</p>
 <div class="notes">{notes}</div>
 <div class="photos">{imgs}</div>
 <p class="links">{links}</p></section>''')
@@ -183,6 +192,12 @@ for s in S:
     for o in s['o']:
         ix.append(f'<tr><td class="d">{E(fdate(o))}</td><td><a href="{s["id"]}.xhtml#o{o}">{E(O[o][2])}</a></td><td class="u"><a href="https://www.inaturalist.org/observations/{o}">inaturalist.org/observations/{o}</a></td></tr>')
     ix.append('</table>')
+_seen={}
+for _k in BLIPS:
+    for _b in BLIPS[_k]:
+        for _l,_u in _b['sources']: _seen.setdefault(_u,_l)
+if _seen:
+    ix.append('<h3>Sources for the notes in the series openers</h3><ul class="bsrcs">'+''.join(f'<li>{ital(l)}<br/><a href="{E(u)}">{E(u.replace("https://",""))}</a></li>' for u,l in _seen.items())+'</ul>')
 ix.append('</section>')
 files['index.xhtml']=('Index of links',page('Index of links','\n'.join(ix)),''); order.append('index.xhtml')
 fl=['<section epub:type="appendix"><h1>Image sources</h1><p class="ixtop">Every photograph in this book, by figure number. All photographs by Jacob Hadjiyanis, CC BY 4.0. Each has an iNaturalist photo page and, where a full-resolution original exists, a Wikimedia Commons file page.</p><ol class="figs">']
@@ -223,6 +238,7 @@ table.ix{border-collapse:collapse;width:100%;font-size:.78em;margin-bottom:1em}t
 h3{font-family:"Literata Display",serif;font-weight:normal;font-size:1.15em;margin:1.2em 0 .1em}.ixg{font-family:"Figtree",sans-serif;font-size:.55em;letter-spacing:.1em;text-transform:uppercase;color:#888}.ixc{font-family:"Figtree",sans-serif;font-size:.75em;margin:0 0 .3em}.ixtop{font-family:"Figtree",sans-serif;font-size:.85em}
 span.fig{display:block;font-family:"Figtree",sans-serif;font-size:.6em;color:#888;margin:.15em 0 .4em}.tfig{font-weight:normal;color:#888;letter-spacing:0}
 ol.figs{font-size:.8em;padding-left:2.2em}ol.figs li{margin-bottom:.7em}ol.figs .src{font-family:"Figtree",sans-serif;font-size:.85em;color:#666;word-break:break-all}
+.blip{font-size:.8em;color:#5e655a;margin:.6em 0}.bsrc{font-family:"Figtree",sans-serif;font-size:.85em}ul.bsrcs{font-size:.8em;padding-left:1.2em}ul.bsrcs li{margin-bottom:.5em;word-break:break-all}
 nav#toc ol{list-style:none;padding-left:0}nav#toc ol ol{padding-left:1.2em;font-size:.92em}
 '''
 FONTS=['Lit-Body','Lit-Ital','Lit-Bold','Lit-Disp','Fig-Reg','Fig-Semi']

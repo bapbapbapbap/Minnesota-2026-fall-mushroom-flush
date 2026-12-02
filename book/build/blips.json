@@ -1,0 +1,63 @@
+{
+ "_comment": "Short cited notes printed after a series' opening text. Keyed by series id from S.js; at most one note per series, two sentences. *word* is set in italics. Every source is listed with its link in the Index of links. Edit freely and rebuild.",
+ "slippery-jack": [
+  {
+   "text": "Missing the pines of home, the monks began planting conifers in 1896, raised from seed that Fr. Adrian Schmitt's forester father and brothers sent by sailing ship: the oldest documented reforestation in Minnesota. The slippery jack is a European fungus that lives on pine roots; how it reached Saint John's is unknown, but it could only live here once the monks planted its tree.",
+   "sources": [
+    [
+     "Benedictine Institute, \"Benedictine Bits: The Pines of Saint John's\"",
+     "https://www.csbsju.edu/benedictine-institute/wp-content/uploads/sites/52/2024/05/Benedictine20Bits20The20Pines20of20Saint20John27s-1.pdf"
+    ],
+    [
+     "Saint John's Outdoor University, \"The Pines of Saint John's\"",
+     "https://csbsju.edu/outdooru/abbeyarboretum/landscape/pines"
+    ],
+    [
+     "Wikipedia, *Suillus luteus*",
+     "https://en.wikipedia.org/wiki/Suillus_luteus"
+    ]
+   ]
+  }
+ ],
+ "shaggy-scalycap": [
+  {
+   "text": "Charles Horton Peck, New York's state botanist, named the dyer's polypore in 1883, and four years later suggested the slippery jack had reached New York with Scots pine. Here both grow under conifers the monks planted.",
+   "sources": [
+    [
+     "Wikipedia, *Charles Horton Peck*",
+     "https://en.wikipedia.org/wiki/Charles_Horton_Peck"
+    ],
+    [
+     "NZOR, *Phaeolus hispidoides*",
+     "https://nzor.org.nz/names/3452796B-3E64-4C35-853E-24BC4D5F4FA5"
+    ],
+    [
+     "Wikipedia, *Suillus luteus*",
+     "https://en.wikipedia.org/wiki/Suillus_luteus"
+    ]
+   ]
+  }
+ ],
+ "northern-tooth": [
+  {
+   "text": "The artist's bracket can persist for years, adding a new layer of pores as it grows, and a 10 cm square of its underside can release as many as 4.65 billion spores in a day.",
+   "sources": [
+    [
+     "Wikipedia, *Ganoderma applanatum*",
+     "https://en.wikipedia.org/wiki/Ganoderma_applanatum"
+    ]
+   ]
+  }
+ ],
+ "ravenels-stinkhorn": [
+  {
+   "text": "The shiny blue bottle fly is a cool-weather carrion fly, most numerous on carcasses in spring and fall, and drawn to ones well into decay.",
+   "sources": [
+    [
+     "Wikipedia, *Cynomya cadaverina*",
+     "https://en.wikipedia.org/wiki/Cynomya_cadaverina"
+    ]
+   ]
+  }
+ ]
+}
