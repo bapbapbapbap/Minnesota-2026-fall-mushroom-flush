@@ -47,6 +47,7 @@ print and share. DOI: [10.5281/zenodo.24735471](https://doi.org/10.5281/zenodo.2
 ## Where the photos live
 
 - **iNaturalist** — the observations, identifications and time series: [all observations by ieatfrogsandbugsanddirt](https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any). iNaturalist keeps 2048 px copies.
+- **[Fungus and Lichen of the Abbey Arboretum](https://www.inaturalist.org/projects/fungus-and-lichen-of-the-abbey-arboretum)** — the iNaturalist project for every fungus and lichen logged in the arboretum, these observations included.
 - **Wikimedia Commons** — full resolution, one gallery page per series: [Fall 2026 time series](https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series).
 - **Here** — a mirror of the Commons files in [`photos/`](photos/).
 
