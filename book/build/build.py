@@ -1,6 +1,10 @@
-"""Print build, flowing layout. Several visits per page, justified photo rows that
-stretch to fill each page, photo choice per visit from picks.json.
-Run after prep.py:  python3 build.py [output.pdf]"""
+"""Print and screen PDFs, book v4: one visit at a time, the lead photo large, time drawn to scale.
+Photos from ../photo-picks.csv, text from stories.json, blips.json and the iNaturalist notes,
+layout choices from layout.json. Run after prep.py:
+  python3 build.py out.pdf print     (8.5x11 with bleed)
+  python3 build.py out.pdf screen    (8.5x11, no bleed)
+BOOK_WORK: work folder prep.py filled (img/). PORTFOLIO: folder with index.html, notes.md, commons-upload/*.csv.
+PPI (default 330) sets the resolution photos are resampled to."""
 import json,re,os,csv,math,sys
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
@@ -10,85 +14,74 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.fonts import addMapping
 from reportlab.platypus import Paragraph
 from reportlab.lib.styles import ParagraphStyle
+ParagraphStyle.defaults.update(fontName='Body',bulletFontName='Body')
 from reportlab.graphics.barcode.qr import QrCodeWidget
-from reportlab.graphics.shapes import Drawing
+from reportlab.graphics.shapes import Drawing, STATE_DEFAULTS
+STATE_DEFAULTS['fontName']='Body'   # QR drawings would otherwise reference an unembedded Times-Roman
 from reportlab.graphics import renderPDF
 from PIL import Image
 from datetime import date
 
-HOME=os.path.expanduser('~')
-# BOOK_WORK: work folder (holds img/, data.json, S.js, fonts/). PORTFOLIO: the portfolio folder (index.html, notes.md, commons-upload/).
-BK=os.environ.get('BOOK_WORK',os.path.dirname(os.path.abspath(__file__))); P=os.environ.get('PORTFOLIO',f'{HOME}/mnt/timeseries porfolio')
 HERE=os.path.dirname(os.path.abspath(__file__))
-F=f'{BK}/fonts'
+BK=os.environ.get('BOOK_WORK',HERE); P=os.environ.get('PORTFOLIO',os.path.expanduser('~/mnt/timeseries porfolio'))
+F=f'{HERE}/fonts'
+LAYOUT=json.load(open(f'{HERE}/layout.json',encoding='utf-8'))
 for n,f in [('Disp','Lit-Disp'),('DispI','Lit-DispItal'),('Body','Lit-Body'),('Bold','Lit-Bold'),('Ital','Lit-Ital'),('Fig','Fig-Reg'),('FigS','Fig-Semi')]:
     pdfmetrics.registerFont(TTFont(n,f'{F}/{f}.ttf'))
 addMapping('Body',0,0,'Body');addMapping('Body',1,0,'Bold');addMapping('Body',0,1,'Ital');addMapping('Body',1,1,'Bold')
 
-INK=HexColor('#1c201b'); DIM=HexColor('#6a7165'); GOLD=HexColor('#9c6d14'); RULE=HexColor('#d9d6cc')
-TW,TH=8.5*inch,11*inch; B=0.125*inch; PW,PH=TW+B,TH+2*B
-TOP,BOT,OUT,INN=0.6*inch,0.72*inch,0.55*inch,0.75*inch
-G=0.07*inch          # gap between photos
-BLOCKGAP=0.3*inch   # gap between visits on a page
-PPI=330              # photos are resampled to this many pixels per inch at their printed size
+INK=HexColor('#1c201b'); DIM=HexColor('#7a8075'); GOLD=HexColor('#9c6d14'); RULE=HexColor('#d9d6cc'); FAINT=HexColor('#b9bab2')
+MODE=sys.argv[2] if len(sys.argv)>2 else 'screen'
+TW,TH=8.5*inch,11*inch; B=0.125*inch if MODE=='print' else 0
+PW,PH=TW+B,TH+2*B
+TOP,BOT,OUT,INN=0.62*inch,1.0*inch,0.62*inch,0.78*inch
+G=0.085*inch        # gap between photos, across
+VG=0.17*inch        # gap between rows, down (room for the figure number)
+PPI=int(os.environ.get("PPI","330"))
+TITLE="Fall Flush at Saint John's Arboretum (2026)"
+VERSION='Version 4, December 2026.'
+DOI='10.5281/zenodo.24735472'
+REPO='github.com/bapbapbapbap/fall-flush-saint-johns-arboretum'
 
-d=json.load(open(f'{BK}/data.json')); O={int(k):v for k,v in d['O'].items()}; SRC=d['src']
-s_js=open(f'{BK}/S.js',encoding='utf-8').read()
-s_js=s_js[s_js.index('['):s_js.rindex(']')+1]
-s_js=re.sub(r'([{,]\s*)(\w+):',r'\1"\2":',s_js)
-S=json.loads(s_js)
+# ---------- data ----------
+h=open(f'{P}/index.html',encoding='utf-8').read(); body=h.split('const O =')[1].split('const S =')[0]
+O={}
+for m in re.finditer(r'(\d+):\[(.*?)\]\],?\n',body): O[int(m.group(1))]=json.loads('['+m.group(2)+']]')
+s_js=open(f'{HERE}/S.js',encoding='utf-8').read(); s_js=s_js[s_js.index('['):s_js.rindex(']')+1]
+S=json.loads(re.sub(r'([{,]\s*)(\w+):',r'\1"\2":',s_js))
 GROUPS=[]
 for s in S:
     if s['g'] not in GROUPS: GROUPS.append(s['g'])
-PICKS={int(k):v for k,v in json.load(open(f'{HERE}/picks.json')).items() if not k.startswith('_')}
+PH_OF={}; SRC={}
+for r in csv.DictReader(open(f'{HERE}/../photo-picks.csv')):
+    PH_OF[int(r['obs'])]=[int(p) for p in r['photos_in_book'].split()]
+    for p,sx in zip(r['photos_in_book'].split(),r['sources'].split()): SRC[int(p)]=sx
 STORY=json.load(open(f'{HERE}/stories.json',encoding='utf-8'))
 GRADES=json.load(open(f'{HERE}/grades.json',encoding='utf-8')); RG=set(GRADES['research'])
 BLIPS={k:v for k,v in json.load(open(f'{HERE}/blips.json',encoding='utf-8')).items() if not k.startswith('_')}
-VERSION='Version 3, December 2026.'
-DOI='10.5281/zenodo.24735472'
-def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',esc(t))
-def blip_html(b): return ital(b['text'])+'<br/><font name="Fig" size="7">\u2014 '+'; '.join(ital(l) for l,_ in b['sources'])+'</font>'
-def blip_sources():
-    seen={}
-    for k in BLIPS:
-        for b in BLIPS[k]:
-            for l,u in b['sources']: seen.setdefault(u,l)
-    return [(l,u) for u,l in seen.items()]
-def sci_line(oid):
-    """scientific name, marked when the visit is research grade on iNaturalist (see grades.json)"""
-    return esc(O[oid][1])+('   \u00b7   <font name="Body">research grade</font>' if oid in RG else '')
 FIX=[("Appologies","Apologies"),("Scot's pine","Scots pine")]
 def note_of(oid):
     t=O[oid][3]
     for a,b in FIX: t=t.replace(a,b)
-    return t
+    return t.strip()
+def esc(t): return t.replace('&','&amp;').replace('<','&lt;').replace('>','&gt;')
+def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',esc(t))
 
 up={r['File'] for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')) if r['Status']=='uploaded'}
 COMMONS={}; SERIESURL={}
 for r in csv.DictReader(open(f'{P}/commons-upload/upload-batch.csv',encoding='utf-8-sig')):
     if r['File'] in up and r['SeriesPage']:
-        u='https://commons.wikimedia.org/wiki/'+r['SeriesPage'].replace(' ','_')
-        COMMONS[int(r['Obs'])]=u; SERIESURL[r['Series']]=u
+        u='https://commons.wikimedia.org/wiki/'+r['SeriesPage'].replace(' ','_'); COMMONS[int(r['Obs'])]=u; SERIESURL[r['Series']]=u
 SERIES_ROOT='https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series'
 CFILE={}
 for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')):
-    if r['Status']=='uploaded': CFILE[r['File'].split('_')[0]]='commons.wikimedia.org/wiki/File:'+r['Title'].replace(' ','_')
-
-EXTRA={}          # photos added automatically to fill pages that would otherwise end half empty
-GROW=True
-def picks(oid):
-    ph=[abs(p) for p in O[oid][4]]
-    ix=sorted(set(PICKS.get(oid,[0]))|set(EXTRA.get(oid,[])))
-    return [ph[i] for i in ix if i<len(ph)]
+    if r['Status']=='uploaded': CFILE[int(r['File'].split('_')[0])]='commons.wikimedia.org/wiki/File:'+r['Title'].replace(' ','_')
 
 FIG={}
-def number_figs():
-    FIG.clear()
-    for g in GROUPS:
-        for s_ in [x for x in S if x['g']==g]:
-            for o in s_['o']:
-                for p in picks(o):
-                    if p not in FIG: FIG[p]=len(FIG)+1
+for g in GROUPS:
+    for s_ in [x for x in S if x['g']==g]:
+        for o in s_['o']:
+            for p in PH_OF[o]: FIG.setdefault(p,len(FIG)+1)
 def img(p): return f'{BK}/img/{p}.jpg'
 _sz={}
 def size(p):
@@ -96,7 +89,6 @@ def size(p):
     return _sz[p]
 def aspect(p): w,h=size(p); return w/h
 def placed(p,w_pt):
-    """copy of photo p resampled for printing w_pt wide at PPI (never upscaled)"""
     W0,H0=size(p); want=round(w_pt/72*PPI)
     if want>=W0*0.9: return img(p)
     want=int(math.ceil(want/40)*40); out=f'{BK}/img/r{want}_{p}.jpg'
@@ -104,25 +96,26 @@ def placed(p,w_pt):
         im=Image.open(img(p)); icc=im.info.get('icc_profile')
         im.resize((want,round(H0*want/W0)),Image.LANCZOS).save(out,quality=90,icc_profile=icc)
     return out
-def sq(p):
+def sq(p,px=700):
     out=f'{BK}/img/sq_{p}.jpg'
     if not os.path.exists(out):
         im=Image.open(img(p)); w,h=im.size; m=min(w,h)
-        im.crop(((w-m)//2,(h-m)//2,(w-m)//2+m,(h-m)//2+m)).resize((600,600),Image.LANCZOS).save(out,quality=90)
+        im.crop(((w-m)//2,(h-m)//2,(w-m)//2+m,(h-m)//2+m)).resize((px,px),Image.LANCZOS).save(out,quality=90)
     return out
-
 def dt(oid): return O[oid][0]
 def d_of(oid): y,m,dd=map(int,dt(oid)[:10].split('-')); return date(y,m,dd)
 def fdate(oid): x=d_of(oid); return x.strftime('%b ')+str(x.day)
 def ftime(oid):
     h,mi=map(int,dt(oid)[11:16].split(':')); return f"{(h%12) or 12}:{mi:02d} {'AM' if h<12 else 'PM'}"
-def esc(t): return t.replace('&','&amp;').replace('<','&lt;').replace('>','&gt;')
+def first_of(story): return min(story['o'],key=dt)
+def day(story,oid): return (d_of(oid)-d_of(first_of(story))).days
+def span(story): return max(day(story,o) for o in story['o'])
 
+# ---------- page machinery ----------
 class Book:
-    def __init__(s,path,pagemap):
-        s.c=canvas.Canvas(path,pagesize=(PW,PH),initialFontName='Body',initialFontSize=10,initialLeading=12)
-        s.n=1; s.pm=pagemap; s.newpm={}
-        s.c.setTitle("Map of Saint John's Arboretum Mycology Timeseries, Fall 2026"); s.c.setAuthor('Jacob Hadjiyanis, assisted by Claude')
+    def __init__(s,path,pm):
+        s.c=canvas.Canvas(path,pagesize=(PW,PH),initialFontName='Body',initialFontSize=10,initialLeading=12); s.n=1; s.pm=pm; s.newpm={}; s.figpage={}; s.placed=[]
+        s.c.setTitle(TITLE); s.c.setAuthor('Jacob Hadjiyanis, assisted by Claude')
     @property
     def recto(s): return s.n%2==1
     @property
@@ -130,434 +123,570 @@ class Book:
     def box(s):
         l=s.x0+(INN if s.recto else OUT); r=s.x0+TW-(OUT if s.recto else INN)
         return l,r,B+BOT,PH-B-TOP
+    def folio(s):
+        c=s.c; c.setFont('Fig',7.5); c.setFillColor(DIM)
+        y=B+0.36*inch; c.drawCentredString(s.x0+TW/2+(INN-OUT)/2*(1 if s.recto else -1),y,str(s.n))
     def end(s,num=True):
-        c=s.c
-        if num:
-            c.setFont('Fig',8); c.setFillColor(DIM)
-            y=B+0.38*inch
-            if s.recto: c.drawRightString(s.x0+TW-OUT,y,str(s.n))
-            else: c.drawString(s.x0+OUT,y,str(s.n))
-        c.showPage(); s.n+=1
+        if num: s.folio()
+        s.c.showPage(); s.n+=1
     def mark(s,key): s.newpm.setdefault(key,s.n)
-    def text(s,x,y,t,font,size,color=INK,cs=0,right=False):
+    def text(s,x,y,t,font,size,color=INK,cs=0,right=False,center=False):
         c=s.c; c.setFont(font,size); c.setFillColor(color)
+        w=c.stringWidth(t,font,size)+cs*(len(t)-1)
+        if right: x-=w
+        if center: x-=w/2
         if cs:
-            to=c.beginText(); to.setTextOrigin(x if not right else x-c.stringWidth(t,font,size)-cs*(len(t)-1),y); to.setCharSpace(cs); to.setFont(font,size); to.textOut(t); to.setCharSpace(0); c.drawText(to)
-        elif right: c.drawRightString(x,y,t)
+            to=c.beginText(); to.setTextOrigin(x,y); to.setCharSpace(cs); to.setFont(font,size); to.textOut(t); to.setCharSpace(0); c.drawText(to)
         else: c.drawString(x,y,t)
+        return w
     def para(s,html,x,ytop,w,style):
         p=Paragraph(html,style); _,h=p.wrap(w,10000); p.drawOn(s.c,x,ytop-h); return h
-    def bleedimg(s,path,shade_to,alpha,key):
-        out=f'{BK}/img/fb_{key}.jpg'
+    def bleedimg(s,path,shade_to,alpha,key,focus=0.5):
+        out=f'{BK}/img/fb_{MODE}_{key}.jpg'
         if not os.path.exists(out):
-            from PIL import Image as I
-            im=I.open(path).convert('RGB'); W_,H_=round(PW/72*300),round(PH/72*300)
-            sc=max(W_/im.width,H_/im.height); im=im.resize((round(im.width*sc),round(im.height*sc)),I.LANCZOS)
-            l_=(im.width-W_)//2; t_=(im.height-H_)//2; im=im.crop((l_,t_,l_+W_,t_+H_))
-            ov=I.new('RGB',(W_,H_),(13,20,15)); m=I.new('L',(1,H_))
+            im=Image.open(path).convert('RGB'); W_,H_=round(PW/72*300),round(PH/72*300)
+            sc=max(W_/im.width,H_/im.height); im=im.resize((round(im.width*sc),round(im.height*sc)),Image.LANCZOS)
+            l_=(im.width-W_)//2; t_=int((im.height-H_)*focus); im=im.crop((l_,t_,l_+W_,t_+H_))
+            ov=Image.new('RGB',(W_,H_),(13,20,15)); m=Image.new('L',(1,H_))
             for yy in range(H_):
-                f=(yy-(1-shade_to)*H_)/(shade_to*H_)
-                m.putpixel((0,yy),int(255*alpha*max(0,min(1,f))**1.2))
-            im=I.composite(ov,im,m.resize((W_,H_)))
-            im.save(out,quality=91)
+                f=(yy-(1-shade_to)*H_)/(shade_to*H_); m.putpixel((0,yy),int(255*alpha*max(0,min(1,f))**1.25))
+            im=Image.composite(ov,im,m.resize((W_,H_))); im.save(out,quality=91)
         s.c.drawImage(out,0,0,PW,PH)
-    def qr(s,url,x,y,size):
-        w=QrCodeWidget(url); w.barLevel='M'; b=w.getBounds(); bw,bh=b[2]-b[0],b[3]-b[1]
+    def qr(s,url,x,y,size,color=INK):
+        w=QrCodeWidget(url); w.barLevel='M'; w.barFillColor=color; b=w.getBounds(); bw,bh=b[2]-b[0],b[3]-b[1]
         dr=Drawing(size,size,transform=[size/bw,0,0,size/bh,0,0]); dr.add(w); renderPDF.draw(dr,s.c,x,y)
         s.c.linkURL(url,(x,y,x+size,y+size),relative=0)
 
-def figlabel(c,p,x,y):
-    t=str(FIG.get(p,0)); c.setFont('FigS',6.3); w=c.stringWidth(t,'FigS',6.3)+6
-    c.setFillColor(Color(0.07,0.09,0.07,0.72)); c.roundRect(x+3.5,y+3.5,w,9.5,2,stroke=0,fill=1)
-    c.setFillColor(white); c.drawString(x+6.5,y+6.3,t)
-
-# ---------- justified photo rows ----------
-def jrows(asp,W,T,Tfirst,hmax):
-    """split photos (in order) into rows that each span the full width; row heights
-    as close as possible to T (Tfirst for the first row). returns [(idx list, h, w_used)]"""
+# ---------- photo arrangement ----------
+def jrows(asp,W,T,hmax):
     n=len(asp); INF=float('inf'); best=[(0,[])]+[(INF,None)]*n
     for i in range(n):
         if best[i][0]==INF: continue
-        for j in range(i+1,min(n,i+5)+1):
+        for j in range(i+1,min(n,i+4)+1):
             seg=list(range(i,j)); h=(W-G*(len(seg)-1))/sum(asp[k] for k in seg)
-            tgt=Tfirst if i==0 else T; cap=min(hmax,tgt*1.55)
-            full=h<=cap; hh=min(h,cap)
-            cost=((hh-tgt)/tgt)**2*len(seg)
-            if not full: cost+= 0.6 if j==n else 50
-            if best[i][0]+cost<best[j][0]:
-                best[j]=(best[i][0]+cost,best[i][1]+[(seg,hh,sum(asp[k] for k in seg)*hh+G*(len(seg)-1))])
+            cap=min(hmax,T*1.5); hh=min(h,cap)
+            cost=((hh-T)/T)**2*len(seg)+(0 if h<=cap else (0.8 if j==n else 40))
+            if best[i][0]+cost<best[j][0]: best[j]=(best[i][0]+cost,best[i][1]+[(seg,hh)])
     return best[n][1]
 
-QS=0.56*inch
-ST_T=ParagraphStyle('t',fontName='Disp',fontSize=17,leading=19.5,textColor=INK)
-ST_S=ParagraphStyle('s',fontName='Ital',fontSize=10,leading=12.5,textColor=DIM)
-ST_N=ParagraphStyle('n',fontName='Body',fontSize=9,leading=12.6,textColor=INK)
+def rows_place(asp,idx,rows,W,y0):
+    """rows of (seg,h) -> placements, each row centred; returns (list,height)"""
+    out=[]; y=y0
+    for seg,h in rows:
+        wu=sum(asp[k] for k in seg)*h+G*(len(seg)-1); x=(W-wu)/2
+        for k in seg: out.append((idx[k],x,y,asp[k]*h,h)); x+=asp[k]*h+G
+        y+=h+VG
+    return out,y-VG
 
+def candidates(asp,idx,W,H,hero=True):
+    """ways to arrange photos idx (aspects asp) in a W x H block. each: list of (photo,x,y,w,h), y down from top"""
+    C=[]; n=len(asp)
+    if hero:
+        a0=asp[0]; rest=asp[1:]; ri=idx[1:]
+        if n==1: C.append([(idx[0],0,0,min(W,a0*H),min(W,a0*H)/a0)])
+        # hero alone on top, the rest in rows beneath
+        for T in [1.7,2.0,2.4,2.9,3.5]:
+            hh=min(W/a0,H)
+            if n==1: break
+            rr=jrows(rest,W,T*inch,H); pl,rh=rows_place(rest,ri,rr,W,0)
+            C.append([(idx[0],(W-a0*hh)/2,0,a0*hh,hh)]+[(p,x,y+hh+VG,w,h) for p,x,y,w,h in pl])
+        # hero on the left, the rest stacked beside it (or in a 2-wide grid)
+        if 1<=len(rest)<=4:
+            for cols in ([1,2] if len(rest)>=3 else [1]):
+                colgroups=[list(range(i,len(rest),cols)) for i in range(cols)] if cols>1 else [list(range(len(rest)))]
+                # solve hero width wh so hero height == column height (one column of rows of 'cols' photos)
+                rowsets=[list(range(i,min(i+cols,len(rest)))) for i in range(0,len(rest),cols)]
+                def colh(wc):
+                    return sum((wc-G*(len(rs)-1))/sum(rest[k] for k in rs) for rs in rowsets)+VG*(len(rowsets)-1)
+                lo,hi=0.2*W,0.85*W
+                for _ in range(50):
+                    wh=(lo+hi)/2; wc=W-wh-G
+                    if wh/a0>colh(wc): hi=wh
+                    else: lo=wh
+                wc=W-wh-G; hh=wh/a0
+                pl=[(idx[0],0,0,wh,hh)]; y=0
+                for rs in rowsets:
+                    rhh=(wc-G*(len(rs)-1))/sum(rest[k] for k in rs); x=wh+G
+                    for k in rs: pl.append((ri[k],x,y,rest[k]*rhh,rhh)); x+=rest[k]*rhh+G
+                    y+=rhh+VG
+                C.append(pl)
+        # hero large, the rest in a narrower column beside it, bottoms aligned
+        if 1<=len(rest)<=3:
+            for fr in (0.27,0.32,0.38,0.45):
+                wc=W*fr; wh=W-wc-G; hh=wh/a0
+                hs=[wc/rest[k] for k in range(len(rest))]; ch=sum(hs)+VG*(len(rest)-1)
+                if ch>hh: continue
+                pl=[(idx[0],0,0,wh,hh)]; y=hh-ch
+                for k in range(len(rest)): pl.append((ri[k],wh+G,y,wc,hs[k])); y+=hs[k]+VG
+                C.append(pl)
+    else:
+        for T in [1.8,2.1,2.5,3.0,3.6,4.4,5.4,7]:
+            rr=jrows(asp,W,T*inch,H); pl,_=rows_place(asp,idx,rr,W,0); C.append(pl)
+    out=[]
+    for pl in C:
+        bw=max(x+w for _,x,_,w,_ in pl); bh=max(y+h for _,_,y,_,h in pl)
+        s=min(1,H/bh,W/bw); pl=[(p,x*s,y*s,w*s,h*s) for p,x,y,w,h in pl]
+        bw*=s; bh*=s; dx=(W-bw)/2
+        pl=[(p,x+dx,y,w,h) for p,x,y,w,h in pl]
+        out.append((pl,bh))
+    return out
+
+def score(pl,H,W,hero=True):
+    hs=[h for *_,h in pl]; minh=min(hs)
+    if minh<(1.75 if hero else 1.6)*inch: return None
+    area=[w*h for _,_,_,w,h in pl]
+    if hero:
+        if len(pl)>1 and area[0]<max(area[1:])*1.3: return None
+        return area[0]*1.0+sum(area[1:])*0.85
+    return sum(area)+min(area)*2
+
+def best(asp,idx,W,H,hero=True):
+    b=None
+    for pl,bh in candidates(asp,idx,W,H,hero):
+        sc=score(pl,H,W,hero)
+        if sc is not None and (b is None or sc>b[0]): b=(sc,pl,bh)
+    return b
+
+# ---------- type ----------
+ST_T=ParagraphStyle('t',fontName='Disp',fontSize=19,leading=22,textColor=INK)
+ST_S=ParagraphStyle('s',fontName='Ital',fontSize=10,leading=13,textColor=DIM)
+ST_N=ParagraphStyle('n',fontName='Body',fontSize=8.9,leading=12.8,textColor=INK)
+NUMW=1.18*inch
+
+WOW=set(LAYOUT['full_bleed'])
 class Visit:
-    def __init__(v,story,oid,idx):
-        v.story=story; v.oid=oid; v.idx=idx; v.ph=picks(oid); v.asp=[aspect(p) for p in v.ph]
-        first=min(story['o'],key=dt); v.day=(d_of(oid)-d_of(first)).days
-    def header(v,W):
-        tw=W-QS-0.18*inch; h=11
-        h+=Paragraph(esc(O[v.oid][2]),ST_T).wrap(tw,9999)[1]+1
-        h+=Paragraph(sci_line(v.oid),ST_S).wrap(tw,9999)[1]
-        n=note_of(v.oid).strip()
-        nh=Paragraph('<br/>'.join(esc(x) for x in n.split('\n')),ST_N).wrap(tw,9999)[1]+5 if n else 0
-        return max(h+nh,QS+10)+0.1*inch
-    def height(v,W,T,hmax):
-        rows=jrows(v.asp,W,T,T*1.45,hmax)
-        return v.header(W)+sum(r[1] for r in rows)+G*(len(rows)-1), rows
-    def draw(v,bk,l,ytop,W,rows):
-        c=bk.c; oid=v.oid; o=O[oid]; c.bookmarkPage(f'o:{oid}'); bk.mark(f'o:{oid}')
-        tw=W-QS-0.18*inch
-        url=f'https://www.inaturalist.org/observations/{oid}'
-        bk.qr(url,l+W-QS,ytop-QS,QS)
-        c.setFont('Fig',5.6); c.setFillColor(DIM); c.drawCentredString(l+W-QS/2,ytop-QS-6.5,f'iNat {oid}')
-        n=len(v.story['o'])
-        meta=f"{fdate(oid).upper()}, 2026   ·   {ftime(oid)}   ·   " + (f"DAY {v.day}   ·   " if n>1 else '') + f"VISIT {v.idx} OF {n}"
-        bk.text(l,ytop-7,meta,'FigS',7.2,GOLD,cs=0.8)
-        y=ytop-11
-        y-=bk.para(esc(o[2]),l,y,tw,ST_T)+1
-        y-=bk.para(sci_line(oid),l,y,tw,ST_S)
-        nt=note_of(oid).strip()
-        if nt: y-=5; y-=bk.para('<br/>'.join(esc(x) for x in nt.split('\n')),l,y,tw,ST_N)
-        y=min(y,ytop-QS-10)-0.1*inch
-        for seg,h,wu in rows:
-            x=l+(W-wu)/2
-            for k in seg:
-                p=v.ph[k]; w=v.asp[k]*h
-                c.drawImage(placed(p,w),x,y-h,w,h); figlabel(c,p,x,y-h)
-                bk.figpage.setdefault(p,bk.n); bk.placed.append((oid,p,size(p)[0]/(w/inch),w/inch,h/inch))
-                x+=w+G
-            y-=h+G
-        bk.used_photos+=len(v.ph)
+    def __init__(v,story,oid,k):
+        v.story=story; v.oid=oid; v.k=k
+        v.wow=[p for p in PH_OF[oid] if p in WOW]; v.ph=[p for p in PH_OF[oid] if p not in WOW] or PH_OF[oid]
+        if v.ph==PH_OF[oid]: v.wow=[]
+        v.asp=[aspect(p) for p in v.ph]
+        v.multi=len(story['o'])>1; v.day=day(story,oid)
+    def header(v,bk,l,ytop,W,draw):
+        """big day number at left, name / science / note beside it. returns height"""
+        c=bk.c; o=O[v.oid]; tx=l+NUMW; tw=W-NUMW
+        y=ytop
+        if draw:
+            if v.multi:
+                bk.text(l,y-7,'DAY','FigS',7,GOLD,cs=1.6)
+                bk.text(l-2,y-52,str(v.day),'Disp',50,INK)
+                bk.text(l,y-68,f"{v.k} / {len(v.story['o'])}",'Fig',7.5,DIM,cs=0.6)
+            else:
+                bk.text(l,y-7,fdate(v.oid).split()[0].upper(),'FigS',7,GOLD,cs=1.6)
+                bk.text(l-2,y-52,fdate(v.oid).split()[1],'Disp',50,INK)
+        meta=f"{fdate(v.oid).upper()}, 2026   ·   {ftime(v.oid)}"
+        if draw: bk.text(tx,y-7,meta,'FigS',7,GOLD,cs=1.0)
+        y-=13
+        y-=(bk.para(esc(o[2]),tx,y,tw,ST_T) if draw else Paragraph(esc(o[2]),ST_T).wrap(tw,9999)[1])+1
+        sci=esc(o[1])+('   ·   <font name="Body" size="8.5">research grade</font>' if v.oid in RG else '')
+        y-=(bk.para(sci,tx,y,tw,ST_S) if draw else Paragraph(sci,ST_S).wrap(tw,9999)[1])
+        nt=note_of(v.oid)
+        if nt:
+            y-=6; nh='<br/>'.join(esc(x) for x in nt.split('\n'))
+            y-=(bk.para(nh,tx,y,tw*0.92,ST_N) if draw else Paragraph(nh,ST_N).wrap(tw*0.92,9999)[1])
+        return max(ytop-y,74)+0.26*inch
 
-def comps(n,mx=5):
-    if n==0: yield []; return
-    for k in range(1,min(n,mx)+1):
-        for rest in comps(n-k,mx): yield [k]+rest
+def draw_photos(bk,pl,l,ytop,oid):
+    c=bk.c
+    for p,x,y,w,h in pl:
+        X=l+x; Y=ytop-y-h
+        c.drawImage(placed(p,w),X,Y,w,h)
+        c.setFont('Fig',5.8); c.setFillColor(FAINT); c.drawString(X,Y-7.2,str(FIG[p]))
+        bk.figpage.setdefault(p,bk.n); bk.placed.append((oid,p,size(p)[0]/(w/inch),w/inch,h/inch))
 
-MINROW=1.55*inch
-MINFLOOR=1.5*inch  # no photo prints shorter than this   # smallest row height accepted when packing visits onto a page
-def options(v,W,Hmax):
-    """every way to break the visit's photos into full-width rows: (photo height, rows)"""
-    seen={}
-    for cp in comps(len(v.asp)):
-        rows=[];i=0
-        for k in cp:
-            seg=list(range(i,i+k)); h=(W-G*(k-1))/sum(v.asp[j] for j in seg); rows.append((seg,h)); i+=k
-        if min(h for _,h in rows)<1.0*inch: continue
-        ph=sum(h for _,h in rows)+G*(len(rows)-1)
-        key=round(ph/inch,2)
-        # prefer a big lead photo: fewer photos in the first row
-        if key not in seen or len(rows[0][0])<len(seen[key][1][0][0]): seen[key]=(ph,rows)
-    o=sorted(seen.values(),key=lambda x:x[0])
-    ok=[x for x in o if max(h for _,h in x[1])<=0.72*Hmax] or o[:1]
-    if len(ok)>14: ok=[ok[round(i*(len(ok)-1)/13)] for i in range(14)]
-    return ok
+def timeline(bk,story,cur,x,y,w):
+    """the series drawn to scale: a hairline from day 0 to the last day, a dot per visit, this visit in gold"""
+    c=bk.c; sp=span(story)
+    if len(story['o'])<2: return
+    c.setStrokeColor(FAINT); c.setLineWidth(0.5); c.line(x,y,x+w,y)
+    stack={}
+    for o in story['o']:
+        d=day(story,o); xx=x+(w*d/sp if sp else w/2); k=stack.get(d,0); stack[d]=k+1
+        yy=y+k*4.2
+        if o==cur: continue
+        c.setFillColor(DIM); c.circle(xx,yy,1.35,stroke=0,fill=1)
+    stack={}
+    for o in story['o']:
+        d=day(story,o); xx=x+(w*d/sp if sp else w/2); k=stack.get(d,0); stack[d]=k+1
+        if o==cur:
+            c.setFillColor(GOLD); c.circle(xx,y+k*4.2,2.9,stroke=0,fill=1)
+    c.setFont('Fig',5.8); c.setFillColor(DIM)
+    c.drawString(x,y-9,'0'); c.drawRightString(x+w,y-9,f'{sp} days' if sp else '')
 
-def arrange(visits,W,H):
-    """choose a row split for each visit and one scale factor so the page is as full as possible.
-    returns (score, s, [(header_h, rows)]) or None"""
-    import itertools
-    hd=[v.header(W) for v in visits]
-    A=H-sum(hd)-BLOCKGAP*(len(visits)-1)
-    if A<=0: return None
-    opts=[sorted(options(v,W,H),key=lambda o:o[0]) for v in visits]
-    best=None
-    for combo in itertools.product(*opts):
-        P=sum(o[0] for o in combo)
-        s=min(1,A/P)
-        if s<0.6: continue
-        main=[h for v,o in zip(visits,combo) if v.oid not in SUPPORT for _,h in o[1]] or [h for o in combo for _,h in o[1]]
-        side=[h for v,o in zip(visits,combo) if v.oid in SUPPORT for _,h in o[1]]
-        minrow=min(main)*s
-        if minrow<MINFLOOR or (side and min(side)*s<1.1*inch): continue
-        area=P*s*s
-        lead=sum(o[1][0][1]/len(o[1][0][0]) for o in combo)*s*0.5
-        score=area+lead
-        if best is None or score>best[0]: best=(score,s,list(zip(hd,[o[1] for o in combo])),minrow,P*s)
-    if best is None and len(visits)==1:
-        o=min(opts[0],key=lambda o:o[0]); s=A/o[0]
-        best=(0,s,[(hd[0],o[1])],min(h for _,h in o[1])*s,A)
-    return best
+def running(bk,story):
+    l,r,b,t=bk.box()
+    bk.text(l,t+0.24*inch,story['n'].upper(),'FigS',6.5,DIM,cs=1.5)
 
-ST_STORY=ParagraphStyle('st',fontName='Body',fontSize=10.3,leading=15,textColor=INK,spaceAfter=6)
+def visit_pages(bk,v):
+    c=bk.c; l,r,b,t=bk.box(); W=r-l
+    hh=v.header(bk,l,t,W,False); H1=t-b-hh
+    n=len(v.ph); plan=None
+    one=best(v.asp,v.ph,W,H1,True)
+    HA=lambda b_: b_[1][0][3]*b_[1][0][4]/(inch*inch)
+    if one and HA(one)>=19: plan=[one]
+    else:
+        H2=t-b
+        cands=[]
+        for k in range(1,n):
+            p1=best(v.asp[:k],v.ph[:k],W,H1,True); p2=best(v.asp[k:],v.ph[k:],W,H2,False)
+            if p1 and p2 and HA(p1)>=24: cands.append((p1[0]+p2[0]*0.9,[p1,p2]))
+        plan=max(cands,key=lambda x:x[0])[1] if cands else [one or best(v.asp,v.ph,W,H1,False)]
+    for i,pg in enumerate(plan):
+        l,r,b,t=bk.box(); W=r-l
+        running(bk,v.story)
+        if i==0:
+            bk.mark(f'o:{v.oid}'); c.bookmarkPage(f'o:{v.oid}')
+            v.header(bk,l,t,W,True); top=t-hh; Hh=H1
+        else: top=t; Hh=t-b
+        _,pl,bh=pg
+        off=(Hh-bh)*0.42
+        draw_photos(bk,pl,l,top-off,v.oid)
+        # footer: the series to scale, and the record
+        timeline(bk,v.story,v.oid,l,B+0.66*inch,2.4*inch)
+        if i==0:
+            QS=0.56*inch; url=f'https://www.inaturalist.org/observations/{v.oid}'
+            bk.qr(url,r-QS,B+0.26*inch,QS,INK)
+            c.setFont('Fig',5.6); c.setFillColor(DIM); c.drawRightString(r-QS-5,B+0.34*inch,f'iNat {v.oid}')
+        bk.end()
+        if i==0:
+            for p in v.wow: bleed_page(bk,v,p)
+
+def bleed_page(bk,v,p):
+    c=bk.c
+    bk.bleedimg(f'{BK}/img/full_{p}.jpg',0.22,0.55,f'w{p}')
+    bk.figpage.setdefault(p,bk.n); bk.placed.append((v.oid,p,Image.open(f'{BK}/img/full_{p}.jpg').size[1]/(PH/72),PW/72,PH/72))
+    l=bk.x0+(INN if bk.recto else OUT); r=bk.x0+TW-(OUT if bk.recto else INN)
+    lab=(f"DAY {v.day}   ·   " if v.multi else '')+fdate(v.oid).upper()
+    bk.text(l,B+0.42*inch,v.story['n'].upper()+'   ·   '+lab,'FigS',6.8,Color(1,1,1,0.82),cs=1.5)
+    c.setFont('Fig',6.2); c.setFillColor(Color(1,1,1,0.6)); c.drawRightString(r,B+0.42*inch,str(FIG[p]))
+    c.showPage(); bk.n+=1
+
+PLATES=LAYOUT['plates']
+def plate_page(bk,key):
+    c=bk.c; spec=PLATES[key]
+    c.setFillColor(HexColor('#141b16')); c.rect(0,0,PW,PH,stroke=0,fill=1)
+    ink=HexColor('#efe9dc'); gold=HexColor('#c9963a'); dim=HexColor('#8f978b')
+    groups=[]
+    if spec=='pair':
+        obs=[next(k for k,v_ in PH_OF.items() if p in v_) for p,*_ in PLATE]
+        groups.append(('Golden pholiota',[(o,crop(p,cx,cy,z,900)) for o,(p,cx,cy,z) in zip(obs,PLATE)],min(obs,key=dt)))
+    else:
+        lr={nm:o for nm,o in lapse_rows()}
+        for sid in spec:
+            st=next(x for x in S if x['id']==sid)
+            for nm in [n_ for n_ in lr if any(o in st['o'] for o in lr[n_])]:
+                groups.append((nm,[(o,None) for o in lr[nm]],min(lr[nm],key=dt)))
+    l=bk.x0+(INN if bk.recto else OUT); r=bk.x0+TW-(OUT if bk.recto else INN); W=r-l
+    b=B+0.9*inch; t=B+TH-0.8*inch
+    head=0.3*inch; lab=0.24*inch; gap=0.09*inch
+    def fit(nc):
+        nr=sum(math.ceil(len(g[1])/nc) for g in groups)
+        return min((W-gap*(nc-1))/nc,((t-b)-len(groups)*head-nr*lab-(len(groups)-1)*0.25*inch)/nr),nr
+    def orphan(nc): return any(len(g[1])%nc==1 and nc>1 for g in groups)
+    ncol=max(range(1,min(4,max(len(g[1]) for g in groups))+1),key=lambda nc:fit(nc)[0]*(0.7 if orphan(nc) else 1))
+    side,nrows=fit(ncol)
+    tot=len(groups)*head+nrows*(side+lab)+(len(groups)-1)*0.25*inch
+    y=t-((t-b)-tot)/2; x0=l+(W-(ncol*side+(ncol-1)*gap))/2
+    for nm,items,first in groups:
+        bk.text(x0,y-12,nm.upper(),'FigS',7,gold,cs=1.6); y-=head
+        for k,(o,path) in enumerate(items):
+            col=k%ncol
+            if k and col==0: y-=side+lab
+            x=x0+col*(side+gap)
+            c.drawImage(path or sqc(PH_OF[o][0],round(side/72*330)),x,y-side,side,side)
+            c.linkRect('',f'o:{o}',(x,y-side,x+side,y),relative=0)
+            bk.text(x,y-side-11,'DAY','FigS',6,gold,cs=1.2); bk.text(x+19,y-side-11.4,str((d_of(o)-d_of(first)).days),'FigS',9,ink)
+            c.setFont('Fig',6.4); c.setFillColor(dim); c.drawRightString(x+side,y-side-11,fdate(o).upper())
+        y-=side+lab+0.25*inch
+    c.showPage(); bk.n+=1
+
+# ---------- series opener ----------
+ST_STORY=ParagraphStyle('st',fontName='Body',fontSize=10.6,leading=16,textColor=INK,spaceAfter=7)
 ST_BLIP=ParagraphStyle('bl',fontName='Body',fontSize=8.6,leading=12.4,textColor=DIM,spaceAfter=6)
 def story_paras(bk,key):
     t=STORY.get(key,'').strip()
     t=re.sub(r'\{page:([^}]+)\}',lambda m:str(bk.pm.get(m.group(1),'00')),t)
     return [esc(p.strip()) for p in t.split('\n\n') if p.strip()]
-def paras_h(ps,w,style):
-    return sum(Paragraph(p,style).wrap(w,9999)[1]+style.spaceAfter for p in ps)
-def story_header(bk,story,l,ytop,W,draw=True):
-    """title, stats and a dated strip of every visit. returns height used"""
-    c=bk.c; obs=story['o']; y=ytop
-    if draw:
-        bk.mark('s:'+story['id']); c.bookmarkPage('s:'+story['id'])
-        bk.text(l,y-8,story['g'].upper(),'FigS',7.5,GOLD,cs=1.4)
-    y-=16
-    hs=ParagraphStyle('h',fontName='Disp',fontSize=31,leading=34,textColor=INK)
-    h=Paragraph(esc(story['n']),hs).wrap(W,999)[1]
-    if draw: bk.para(esc(story['n']),l,y,W,hs)
-    y-=h+1
+def blip_html(b): return ital(b['text'])+'<br/><font name="Fig" size="7">— '+'; '.join(ital(l) for l,_ in b['sources'])+'</font>'
+
+def opener(bk,story):
+    c=bk.c; l,r,b,t=bk.box(); W=r-l; obs=story['o']
+    bk.mark('s:'+story['id']); c.bookmarkPage('s:'+story['id'])
+    bk.text(l,t+0.24*inch,story['g'].upper(),'FigS',6.5,GOLD,cs=1.5)
+    y=t-6
+    hs=ParagraphStyle('h',fontName='Disp',fontSize=40,leading=43,textColor=INK)
+    y-=bk.para(esc(story['n']),l,y,W,hs)+2
     sub=esc(story['s'])+(f"   ·   {esc(story['tag'])}" if story.get('tag') else '')
-    ss=ParagraphStyle('s',fontName='DispI',fontSize=14,leading=17,textColor=DIM)
-    h=Paragraph(sub,ss).wrap(W,999)[1]
-    if draw: bk.para(sub,l,y,W,ss)
-    y-=h+5
+    y-=bk.para(sub,l,y,W,ParagraphStyle('s',fontName='DispI',fontSize=16,leading=19,textColor=DIM))+8
     first,last=min(obs,key=dt),max(obs,key=dt)
-    span=fdate(first) if dt(first)[:10]==dt(last)[:10] else f"{fdate(first)} – {fdate(last)}"
-    days=(d_of(last)-d_of(first)).days
-    nph=sum(len(O[o][4]) for o in obs); nin=sum(len(picks(o)) for o in obs)
-    stat=f"{len(obs)} visit{'s' if len(obs)>1 else ''}   ·   {span}, 2026" + (f"   ·   {days} days" if days else '') + f"   ·   {nph} photos taken, {nin} shown"
-    if draw: bk.text(l,y-9,stat,'Fig',8.6,DIM)
-    y-=21
-    ps=story_paras(bk,story['id']); tw=W
-    if ps:
-        for p in ps:
-            if draw: bk.para(p,l,y,tw,ST_STORY)
-            y-=Paragraph(p,ST_STORY).wrap(tw,9999)[1]+ST_STORY.spaceAfter
-    for b in BLIPS.get(story['id'],[]):
-        bh=blip_html(b)
-        if draw: bk.para(bh,l,y,tw*0.86,ST_BLIP)
-        y-=Paragraph(bh,ST_BLIP).wrap(tw*0.86,9999)[1]+ST_BLIP.spaceAfter
-    if ps or BLIPS.get(story['id']): y-=6
-    if len(obs)>1:
-        side=min((W-G*(len(obs)-1))/len(obs),0.95*inch)
-        if draw:
-            for k,oid in enumerate(obs):
-                x=l+k*(side+G); hero=picks(oid)[0]
-                c.drawImage(sq(hero),x,y-side,side,side)
-                c.linkRect('',f'o:{oid}',(x,y-side,x+side,y),relative=0)
-                bk.text(x,y-side-9,fdate(oid).upper(),'FigS',6.3,GOLD,cs=0.5)
-                dd=(d_of(oid)-d_of(first)).days
-                c.setFont('Fig',6); c.setFillColor(DIM); c.drawRightString(x+side,y-side-9,f'day {dd}')
-                nm=O[oid][2]
-                if nm.lower()!=story['n'].lower():
-                    c.setFont('Ital',6.6); t2=nm
-                    while c.stringWidth(t2,'Ital',6.6)>side and len(t2)>4: t2=t2[:-2]+'…'
-                    c.drawString(x,y-side-17,t2)
-        y-=side+(22 if any(O[o][2].lower()!=story['n'].lower() for o in obs) else 14)
-    if draw:
-        c.setStrokeColor(RULE); c.setLineWidth(0.6); c.line(l,y,l+W,y)
-    y-=0.2*inch
-    return ytop-y
+    sp=fdate(first) if dt(first)[:10]==dt(last)[:10] else f"{fdate(first)} – {fdate(last)}"
+    days=span(story)
+    nph=sum(len(O[o][4]) for o in obs); nin=sum(len(PH_OF[o]) for o in obs)
+    stat=f"{len(obs)} visit{'s' if len(obs)>1 else ''}   ·   {sp}, 2026" + (f"   ·   {days} days" if days else '') + f"   ·   {nph} photos taken, {nin} shown"
+    bk.text(l,y-9,stat,'Fig',8.4,DIM); y-=0.42*inch
+    tw=W*0.80
+    for p in story_paras(bk,story['id']): y-=bk.para(p,l,y,tw,ST_STORY)+ST_STORY.spaceAfter
+    for bl in BLIPS.get(story['id'],[]):
+        y-=4; y-=bk.para(blip_html(bl),l,y,tw*0.92,ST_BLIP)+ST_BLIP.spaceAfter
+    # the time map: every visit at its day, to scale, with its lead photo
+    if len(obs)>1: timemap(bk,story,l,W,b+0.15*inch,y-0.3*inch)
 
-def story_pages(bk,story):
-    visits=[Visit(story,o,i) for i,o in enumerate(story['o'],1)]
-    first=True
-    while visits:
-        l,r,b,t=bk.box(); W=r-l
-        hh=story_header(bk,story,l,t,W,draw=False) if first else 0
-        H=t-b-hh
-        page=[visits.pop(0)]; best=arrange(page,W,H)
-        while visits and len(page)<4:
-            tr=arrange(page+[visits[0]],W,H)
-            fill=(sum(h for h,_ in best[2])+best[4]+BLOCKGAP*(len(page)-1))/H
-            if tr and (tr[3]>=MINROW or (fill<0.7 and tr[3]>=1.2*inch)): page.append(visits.pop(0)); best=tr
-            else: break
-        def fillof(bst): return (sum(h for h,_ in bst[2])+bst[4]+BLOCKGAP*(len(page)-1))/H
-        while GROW and fillof(best)<0.8:
-            v=page[-1]; allix=range(len(O[v.oid][4]))
-            have=set(PICKS.get(v.oid,[0]))|set(EXTRA.get(v.oid,[]))
-            spare=[i for i in allix if i not in have]
-            if not spare: break
-            pick=None
-            for i in spare:
-                EXTRA.setdefault(v.oid,[]).append(i); v.ph=picks(v.oid); v.asp=[aspect(p) for p in v.ph]
-                tr=arrange(page,W,H)
-                if tr and tr[3]>=MINFLOOR and fillof(tr)>fillof(best)+0.02 and (pick is None or fillof(tr)>fillof(pick[1])): pick=(i,tr)
-                EXTRA[v.oid].pop()
-            if pick is None:
-                v.ph=picks(v.oid); v.asp=[aspect(p) for p in v.ph]; break
-            EXTRA[v.oid].append(pick[0]); v.ph=picks(v.oid); v.asp=[aspect(p) for p in v.ph]; best=pick[1]
-        if first: story_header(bk,story,l,t,W)
-        _,sc,lay,_,used=best
-        tot=sum(h for h,_ in lay)+used+BLOCKGAP*(len(page)-1)
-        extra=min((H-tot)/(len(page)-1),0.5*inch) if len(page)>1 and H>tot else 0
-        y=t-hh
-        for k,(v,(h,rows)) in enumerate(zip(page,lay)):
-            if k:
-                y-=(BLOCKGAP+extra)/2; bk.c.setStrokeColor(RULE); bk.c.setLineWidth(0.5); bk.c.line(l,y,r,y); y-=(BLOCKGAP+extra)/2
-            rr=[(seg,hgt*sc,sum(v.asp[j] for j in seg)*hgt*sc+G*(len(seg)-1)) for seg,hgt in rows]
-            v.draw(bk,l,y,W,rr); y-=h+sum(x[1] for x in rr)+G*(len(rr)-1)
-        bk.end(); first=False
+    bk.end()
 
-def o_of(p):
-    return next(k for k,v in O.items() if p in [abs(x) for x in v[4]])
+def timemap(bk,story,l,W,ybot,ylim):
+    c=bk.c; obs=story['o']; n=len(obs); sp=span(story)
+    side=min((W-G*(n-1))/n,1.3*inch)
+    rowW=n*side+(n-1)*G; x0=l
+    ythumb=ybot+0.3*inch                   # bottom of thumbnails
+    yaxis=ythumb+side+0.62*inch
+    ax0,ax1=l,l+W
+    def ax(d): return ax0+(ax1-ax0)*(d/sp if sp else 0.5)
+    c.setStrokeColor(INK); c.setLineWidth(0.6); c.line(ax0,yaxis,ax1,yaxis)
+    # day ticks every 7 days, faint
+    c.setFont('Fig',6.2)
+    for d in range(0,sp+1,7 if sp>14 else (1 if sp<=7 else 2)):
+        c.setStrokeColor(FAINT); c.setLineWidth(0.4); c.line(ax(d),yaxis,ax(d),yaxis+3)
+    days=sorted({day(story,o) for o in obs})
+    lastx=-99; lev=0
+    for d in days:
+        c.setFillColor(GOLD); c.circle(ax(d),yaxis,2.4,stroke=0,fill=1)
+        lev=lev+1 if ax(d)-lastx<15 else 0; lastx=ax(d)
+        if lev: c.setStrokeColor(FAINT); c.setLineWidth(0.4); c.line(ax(d),yaxis+3,ax(d),yaxis+5+lev*9)
+        bk.text(ax(d),yaxis+7+lev*9,f'{d}','FigS',7.5,GOLD,center=True)
+    bk.text(ax0,yaxis+20+9*max(0,lev),'DAY','FigS',6,DIM,cs=1.4)
+    for k,o in enumerate(obs):
+        x=x0+k*(side+G); p=PH_OF[o][0]
+        c.setStrokeColor(FAINT); c.setLineWidth(0.45)
+        c.line(x+side/2,ythumb+side,x+side/2,ythumb+side+0.16*inch)
+        c.line(x+side/2,ythumb+side+0.16*inch,ax(day(story,o)),yaxis-3)
+        c.drawImage(sq(p),x,ythumb,side,side)
+        c.linkRect('',f'o:{o}',(x,ythumb,x+side,ythumb+side),relative=0)
+        bk.text(x,ythumb-9,fdate(o).upper(),'FigS',6,GOLD,cs=0.5)
+        c.setFont('Fig',6); c.setFillColor(DIM); c.drawRightString(x+side,ythumb-9,f'p. {bk.pm.get("o:"+str(o),"")}')
+        nm=O[o][2]
+        if nm.lower()!=story['n'].lower():
+            c.setFont('Ital',6.4); t2=nm
+            while c.stringWidth(t2,'Ital',6.4)>side and len(t2)>4: t2=t2[:-2]+'…'
+            c.setFillColor(DIM); c.drawString(x,ythumb-17,t2)
+
+# ---------- dividers, cover ----------
+def o_of(p): return next(k for k,v in PH_OF.items() if p in v)
 SUPPORT={406258913,406451182,407925409,413400285,404201726,413400017,403994840,410012355,406200623}
-DIVIDER={'Peak fall colors 2026':749742814,'Stinky dick':750706107}   # Oct 11, the gold day
+DIVIDER={'Peak fall colors 2026':749742814,'Stinky dick':750706107}
 def divider(bk,group,stories):
-    c=bk.c; bk.mark('g:'+group)
-    cand=[abs(O[stories[0]['cover']][4][0])]+[abs(O[o][4][0]) for st in stories for o in st['o'] if O[o][4][0]>0]
-    cand=[p for p in cand if SRC[str(p)][0]!='inat' and o_of(p) not in SUPPORT and p in FIG]
+    c=bk.c; bk.mark('g:'+group); c.bookmarkPage('g:'+group)
+    cand=[PH_OF[stories[0]['cover']][0]]+[PH_OF[o][0] for st in stories for o in st['o']]
+    cand=[p for p in cand if SRC[p]!='inat' and o_of(p) not in SUPPORT]
     if group in DIVIDER: cand=[DIVIDER[group]]+cand
-    if group=='About the author' or not cand:
+    if group=='About the author':
         c.setFillColor(HexColor('#16211a')); c.rect(0,0,PW,PH,stroke=0,fill=1)
     else:
-        bk.bleedimg(img(cand[0]),0.75,0.94,'g_'+re.sub(r'\W','',group))
-        c.setFont('Fig',7); c.setFillColor(Color(1,1,1,0.75)); xr=bk.x0+TW-(OUT if bk.recto else INN)
-        c.drawRightString(xr,B+0.45*inch,f'Fig. {FIG.get(cand[0],0)}')
+        bk.bleedimg(img(cand[0]),0.72,0.95,'g_'+re.sub(r'\W','',group))
+        c.setFont('Fig',6.5); c.setFillColor(Color(1,1,1,0.6)); xr=bk.x0+TW-(OUT if bk.recto else INN)
+        c.drawRightString(xr,B+0.42*inch,f'{FIG[cand[0]]}')
     l=bk.x0+(INN if bk.recto else OUT); Wd=TW-INN-OUT
-    fs=50
+    fs=58
     while c.stringWidth(group,'Disp',fs)>Wd and fs>24: fs-=1
-    bk.text(l,B+1.55*inch,group,'Disp',fs,white)
-    c.setFont('Fig',10.5); c.setFillColor(Color(1,1,1,0.85))
-    c.drawString(l,B+1.15*inch,'   ·   '.join(s['n'] for s in stories))
+    bk.text(l,B+1.5*inch,group,'Disp',fs,white)
+    c.setFont('Fig',9.5); c.setFillColor(Color(1,1,1,0.8))
+    c.drawString(l,B+1.12*inch,'   ·   '.join(s['n'] for s in stories))
     ps=story_paras(bk,'group:'+group)
     if ps:
-        st=ParagraphStyle('dv',fontName='Body',fontSize=10.8,leading=15.5,textColor=Color(1,1,1,0.93),spaceAfter=7)
-        h=paras_h(ps,Wd*0.82,st); y=B+1.55*inch+fs*0.9+0.25*inch+h
-        for p in ps: y-=bk.para(p,l,y,Wd*0.82,st)+st.spaceAfter
+        st=ParagraphStyle('dv',fontName='Body',fontSize=10.6,leading=15.6,textColor=Color(1,1,1,0.93),spaceAfter=7)
+        hh=sum(Paragraph(p,st).wrap(Wd*0.8,9999)[1]+7 for p in ps); y=B+1.5*inch+fs*0.95+0.3*inch+hh
+        for p in ps: y-=bk.para(p,l,y,Wd*0.8,st)+st.spaceAfter
     c.showPage(); bk.n+=1
 
+PLATE=[tuple(x) for x in LAYOUT['pair_crops']]
+def oid_of(p): return next(k for k,v in PH_OF.items() if p in v)
+def crop(p,cx,cy,z,px):
+    out=f'{BK}/img/plate_{p}_{px}.jpg'
+    if not os.path.exists(out):
+        im=Image.open(img(p)); w,h=im.size; s=min(w,h)*z
+        x0=min(max(0,cx*w-s/2),w-s); y0=min(max(0,cy*h-s/2),h-s)
+        im.crop((round(x0),round(y0),round(x0+s),round(y0+s))).resize((px,px),Image.LANCZOS).save(out,quality=94)
+    return out
+
+def lapse_rows():
+    """every series with more than one visit to the same subject: one row each, visits in the book's order"""
+    rows=[]
+    for g in GROUPS:
+        for st in [x for x in S if x['g']==g]:
+            names=[]
+            for o in st['o']:
+                if O[o][2] not in names: names.append(O[o][2])
+            names.sort(key=lambda n_: n_.lower()!=st['n'].lower())
+            for nm in names:
+                obs=[o for o in st['o'] if O[o][2]==nm]
+                if len(obs)>1 and nm!='Human': rows.append((nm,obs))
+    return rows
+def sqc(p,px,z=0.9):
+    out=f'{BK}/img/sqc_{p}_{px}.jpg'
+    if not os.path.exists(out):
+        im=Image.open(img(p)); w,h=im.size; s_=min(w,h)*z
+        im.crop((round((w-s_)/2),round((h-s_)/2),round((w+s_)/2),round((h+s_)/2))).resize((px,px),Image.LANCZOS).save(out,quality=94)
+    return out
+def plate_cover(bk,ground):
+    c=bk.c
+    bg=HexColor('#f1ede4') if ground=='paper' else HexColor('#141b16')
+    ink=INK if ground=='paper' else HexColor('#efe9dc')
+    dim=DIM if ground=='paper' else HexColor('#8f978b')
+    gold=GOLD if ground=='paper' else HexColor('#c9963a')
+    c.setFillColor(bg); c.rect(0,0,PW,PH,stroke=0,fill=1)
+    x0=bk.x0; L=x0+0.7*inch; R=x0+TW-0.55*inch
+    top=B+TH; rows=lapse_rows(); mx=max(len(o) for _,o in rows)
+    NC=1.12*inch; gap=0.05*inch; lab=0.17*inch
+    ytop=top-0.6*inch; ybot=B+1.55*inch
+    side=min((R-L-NC-gap*(mx-1))/mx,((ytop-ybot)-lab*len(rows))/len(rows)); pitch=side+lab
+    ns=ParagraphStyle('nm',fontName='Body',fontSize=7.8,leading=9.4,textColor=ink)
+    y=ytop
+    for nm,obs in rows:
+        first=min(obs,key=dt); yb=y-side
+        p_=Paragraph(esc(nm),ns); _,hh=p_.wrap(NC-0.12*inch,99); p_.drawOn(c,L,yb+side/2-hh/2+1)
+        for k,o in enumerate(obs):
+            x=L+NC+k*(side+gap); p=PH_OF[o][0]
+            c.drawImage(sqc(p,round(side/72*330)),x,yb,side,side)
+            c.linkRect('',f'o:{o}',(x,yb,x+side,yb+side),relative=0)
+            c.setFont('FigS',5.6); c.setFillColor(gold); c.drawString(x,yb-7.2,str((d_of(o)-d_of(first)).days))
+        y-=pitch
+    bk.text(L-2,B+0.9*inch,'Fall Flush','Disp',50,ink)
+    bk.text(L,B+0.58*inch,"at Saint John's Arboretum, 2026",'DispI',14,dim)
+    bk.text(R,B+0.9*inch,'JACOB HADJIYANIS','FigS',8.5,ink,cs=2.2,right=True)
+    bk.text(R,B+0.72*inch,'ASSISTED BY CLAUDE','Fig',6.8,dim,cs=1.8,right=True)
+    return rows
+
 def build(path,pm):
-    number_figs(); bk=Book(path,pm); bk.figpage={}; bk.placed=[]; bk.used_photos=0; c=bk.c
-    # 1 cover
-    bk.bleedimg(img(abs(O[405318852][4][0])),0.5,0.88,'cover')
-    l=INN
-    bk.text(l,B+0.95*inch,'BY JACOB HADJIYANIS, ASSISTED BY CLAUDE','FigS',9.5,Color(1,1,1,0.85),cs=1.6)
-    bk.text(l,B+1.4*inch,'Fall 2026','DispI',24,Color(1,1,1,0.92))
-    p=Paragraph("Map of Saint John's Arboretum<br/>Mycology Timeseries",ParagraphStyle('c',fontName='Disp',fontSize=38,leading=43,textColor=white)); _,h=p.wrap(TW-INN-OUT,1000); p.drawOn(c,l,B+1.85*inch)
+    bk=Book(path,pm); c=bk.c
+    # cover
+    plate_cover(bk,'dark')
     c.showPage(); bk.n+=1
-    # 2 colophon
+    # colophon
     l,r,b,t=bk.box(); W=r-l
-    cs=ParagraphStyle('k',fontName='Body',fontSize=9,leading=13.5,textColor=INK,spaceAfter=7)
-    txt=["<b>Map of Saint John's Arboretum Mycology Timeseries, Fall 2026</b>",
+    cs=ParagraphStyle('k',fontName='Body',fontSize=8.6,leading=13,textColor=INK,spaceAfter=6)
+    asof=date.fromisoformat(GRADES['as_of'])
+    txt=[f"<b>{TITLE}</b>",
      "By Jacob Hadjiyanis, assisted by Claude. "+VERSION,
      "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
      "Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.",
+     "This book records what grew and how it changed; it is not a guide to identification or edibility. Many wild mushrooms are toxic, some fatally, and dangerous species can closely resemble edible ones.",
      "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
-     f"Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {date.fromisoformat(GRADES['as_of']).strftime('%B')} {date.fromisoformat(GRADES['as_of']).day}, {date.fromisoformat(GRADES['as_of']).year}; other visits carry the photographer's identification. The QR code on each visit shows its current status.",
+     f"Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {asof.strftime('%B')} {asof.day}, {asof.year}; other visits carry the photographer's identification. The QR code on each visit shows its current status.",
      f"DOI: doi.org/{DOI}",
-     "Project files, scripts and source for this book: github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush",
+     f"Project files, scripts and source for this book: {REPO}",
      f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
-     f"Cover: Fig. {FIG[abs(O[405318852][4][0])]}, golden pholiota, October 2, 2026."]
-    yy=b+max(3.4*inch,sum(Paragraph(p,cs).wrap(W*0.8,9999)[1]+7 for p in txt))
-    for p in txt: yy-=bk.para(p,l,yy,W*0.8,cs)+7
+     "Cover: every series followed across more than one visit, one row each, from the lead photograph of each visit; the small numbers are days since the first visit."]
+    yy=b+sum(Paragraph(p,cs).wrap(W*0.72,9999)[1]+6 for p in txt)
+    for p in txt: yy-=bk.para(p,l,yy,W*0.72,cs)+6
+    QD=0.85*inch; bk.qr('https://doi.org/'+DOI,r-QD,b,QD,INK)
+    c.setFont('Fig',6.2); c.setFillColor(DIM); c.drawRightString(r,b-9,'doi.org/'+DOI)
     bk.end(num=False)
-    # 3 contents
+    # contents
     l,r,b,t=bk.box(); W=r-l; bk.mark('contents')
-    bk.text(l,t-30,'Contents','Disp',30,INK); y=t-75
-    def line(label,key,font,size,indent=0,col=INK):
-        pg=str(pm.get(key,'')); c.setFont(font,size); c.setFillColor(col); c.drawString(l+indent,y,label)
-        c.setFont('Fig',size-1); c.setFillColor(DIM); c.drawRightString(r,y,pg)
+    bk.text(l,t-34,'Contents','Disp',34,INK); y=t-90
+    def line(label,key,font,size,indent=0):
+        pg=str(pm.get(key,'')); c.setFont(font,size); c.setFillColor(INK); c.drawString(l+indent,y,label)
+        c.setFont('Fig',size-2); c.setFillColor(DIM); c.drawRightString(r,y,pg)
         if pg: c.linkRect('',key,(l,y-3,r,y+size),relative=0)
-    line('Introduction','intro','Disp',15); y-=30
+    line('Introduction','intro','Disp',15); y-=32
     for g in GROUPS:
-        sts=[s for s in S if s['g']==g]
-        y-=6; line(g,'g:'+g,'Disp',15); y-=21
-        for s in sts: line(s['n'],'s:'+s['id'],'Body',10.5,0.25*inch); y-=16
-        y-=8
-    y-=6; line('About the photographs','about','Disp',15); y-=24
-    line('Index of links','index','Disp',15); y-=24
+        y-=4; line(g,'g:'+g,'Disp',15); y-=21
+        for s in [s for s in S if s['g']==g]: line(s['n'],'s:'+s['id'],'Body',10.5,0.28*inch); y-=16
+        y-=10
+    y-=4; line('About the photographs','about','Disp',15); y-=26
     line('Image sources','figs','Disp',15)
     bk.end()
     # introduction
     l,r,b,t=bk.box(); W=r-l; c.bookmarkPage('intro'); c.addOutlineEntry('Introduction','intro',0); bk.mark('intro')
-    bk.text(l,t-30,'Introduction','Disp',30,INK); y=t-66
-    st=ParagraphStyle('in',fontName='Body',fontSize=11.5,leading=17.5,textColor=INK,spaceAfter=10)
-    for p in story_paras(bk,'intro'): y-=bk.para(p,l,y,W*0.86,st)+st.spaceAfter
+    bk.text(l,t-34,'Introduction','Disp',34,INK); y=t-84
+    st=ParagraphStyle('in',fontName='Body',fontSize=11.5,leading=18,textColor=INK,spaceAfter=11)
+    for p in story_paras(bk,'intro'): y-=bk.para(p,l,y,W*0.8,st)+st.spaceAfter
     bk.end()
     # body
     for g in GROUPS:
         sts=[s for s in S if s['g']==g]
-        c.bookmarkPage('g:'+g); c.addOutlineEntry(g,'g:'+g,0)
+        c.addOutlineEntry(g,'g:'+g,0)
         divider(bk,g,sts)
         for s in sts:
             c.addOutlineEntry(s['n'],'s:'+s['id'],1)
-            story_pages(bk,s)
-    # about
+            opener(bk,s)
+            for k,o in enumerate(s['o'],1): visit_pages(bk,Visit(s,o,k))
+            if s['id'] in PLATES: plate_page(bk,s['id'])
+    # about the photographs
     l,r,b,t=bk.box(); W=r-l; c.bookmarkPage('about'); c.addOutlineEntry('About the photographs','about',0); bk.mark('about')
-    bk.text(l,t-30,'About the photographs','Disp',28,INK)
+    bk.text(l,t-34,'About the photographs','Disp',30,INK)
     md=open(f'{P}/notes.md',encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
     paras=[x.strip() for x in md.split('\n\n') if x.strip() and not x.strip().startswith('Scripts')]
-    y=t-62; ab=ParagraphStyle('a',fontName='Body',fontSize=9.4,leading=13.6,textColor=INK)
+    y=t-76; ab=ParagraphStyle('a',fontName='Body',fontSize=9.4,leading=14,textColor=INK)
     for p in paras:
         p=esc(p); p=re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',p); p=re.sub(r'\[(.+?)\]\((.+?)\)',r'\1',p); p=re.sub(r'`(.+?)`',r'\1',p)
-        y-=bk.para(p,l,y,W,ab)+8
+        y-=bk.para(p,l,y,W*0.86,ab)+8
     bk.end()
-    # index of links
-    def idxpage(first):
-        l,r,b,t=bk.box()
-        if first:
-            c.bookmarkPage('index'); c.addOutlineEntry('Index of links','index',0); bk.mark('index')
-            bk.text(l,t-30,'Index of links','Disp',28,INK)
-            y=t-58
-            for lab,u in [('All observations on iNaturalist','https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any'),('All time series on Wikimedia Commons',SERIES_ROOT),('Project repository (GitHub)','https://github.com/bapbapbapbap/Minnesota-2026-fall-mushroom-flush')]:
-                bk.text(l,y,lab,'FigS',8,INK); c.setFont('Fig',7.6); c.setFillColor(GOLD); c.drawString(l+1.95*inch,y,u.replace('https://','')); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=13
-            return l,r,b,y-14
-        return l,r,b,t-10
-    l,r,b,y=idxpage(True)
-    for g in GROUPS:
-        for s in [s for s in S if s['g']==g]:
-            need=36+13*len(s['o'])
-            if y-need<b: bk.end(); l,r,b,y=idxpage(False)
-            bk.text(l,y,f"{s['n']}",'Disp',12.5,INK); bk.text(r,y,g.upper(),'FigS',6.5,DIM,cs=1,right=True); y-=13
-            su=SERIESURL.get(s['n']) or next((COMMONS[o] for o in s['o'] if o in COMMONS),None)
-            if su:
-                c.setFont('Fig',7.4); c.setFillColor(DIM); c.drawString(l,y,'Commons gallery'); c.setFillColor(GOLD); c.drawString(l+0.95*inch,y,su.replace('https://',''))
-                c.linkURL(su,(l,y-2,r,y+8),relative=0); y-=13
-            for oid in s['o']:
-                u=f'inaturalist.org/observations/{oid}'
-                c.setFont('Fig',7.6); c.setFillColor(DIM); c.drawString(l,y,fdate(oid))
-                c.setFillColor(INK); c.setFont('Body',8); c.drawString(l+0.5*inch,y,O[oid][2])
-                c.setFont('Fig',7.6); c.setFillColor(GOLD); c.drawString(l+2.45*inch,y,u); c.linkURL('https://www.'+u,(l+2.45*inch,y-2,l+4.6*inch,y+8),relative=0)
-                c.setFillColor(DIM); c.drawRightString(r,y,'p. '+str(pm.get(f'o:{oid}','')))
-                y-=12.5
-            y-=11
-    srcs=blip_sources()
-    if srcs:
-        if y-30-22*len(srcs)<b: bk.end(); l,r,b,y=idxpage(False)
-        bk.text(l,y,'Sources for the notes in the series openers','Disp',12.5,INK); y-=15
-        for lab,u in srcs:
-            c.setFont('Body',8); c.setFillColor(INK); c.drawString(l,y,re.sub(r'\*(.+?)\*',r'\1',lab)); y-=10
-            uu=u.replace('https://',''); fs=7.2
-            while c.stringWidth(uu,'Fig',fs)>r-l and fs>5: fs-=0.1
-            c.setFont('Fig',fs); c.setFillColor(GOLD); c.drawString(l,y,uu); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=12
-    bk.end()
-    # image sources, two columns
-    l,r,b,t=bk.box(); c.bookmarkPage('figs'); c.addOutlineEntry('Image sources','figs',0); bk.mark('figs')
-    bk.text(l,t-30,'Image sources','Disp',28,INK)
-    bk.para('Every photograph in this book, by figure number. All photographs by Jacob Hadjiyanis, CC BY 4.0. Each has an iNaturalist photo page and, where a full-resolution original exists, a Wikimedia Commons file page.',l,t-44,r-l,ParagraphStyle('i',fontName='Body',fontSize=8.6,leading=12,textColor=DIM))
-    y=t-84; ind=0.42*inch
-    for p,n in sorted(FIG.items(),key=lambda kv:kv[1]):
-        if y-30<b: bk.end(); l,r,b,t=bk.box(); y=t-10
-        o=o_of(p)
-        c.setFont('FigS',8.5); c.setFillColor(GOLD); c.drawRightString(l+ind-10,y,str(n))
-        c.setFont('Bold',8.3); c.setFillColor(INK); nm=O[o][2]; c.drawString(l+ind,y,nm)
-        xx=l+ind+c.stringWidth(nm,'Bold',8.3)
-        c.setFont('Ital',8.3); c.setFillColor(DIM); c.drawString(xx,y,'  '+O[o][1]); xx+=c.stringWidth('  '+O[o][1],'Ital',8.3)
-        c.setFont('Fig',7.6); c.drawString(xx,y,f"   {fdate(o)}, 2026   ·   p. {pm.get('fig:'+str(p),'')}")
-        y-=10
-        for lab,u in [('iNaturalist',f'inaturalist.org/photos/{p}'),('Wikimedia Commons',CFILE.get(str(p)))]:
-            c.setFont('Fig',6.6); c.setFillColor(DIM); c.drawString(l+ind,y,lab)
-            if u:
-                fs=6.6
-                while c.stringWidth(u,'Fig',fs)>r-(l+ind+0.95*inch) and fs>5: fs-=0.1
-                c.setFont('Fig',fs); c.setFillColor(INK); c.drawString(l+ind+0.95*inch,y,u); c.linkURL('https://'+u,(l+ind+0.95*inch,y-2,r,y+7),relative=0)
-            else:
-                c.setFont('Ital',6.6); c.drawString(l+ind+0.95*inch,y,'not on Commons')
-            y-=8.6
-        y-=6
-    bk.end()
+    sources(bk,pm)
     for p,pg in bk.figpage.items(): bk.newpm['fig:'+str(p)]=pg
     if (bk.n-1)%2: bk.end(num=False)
-    c.save()
-    return bk
+    c.save(); return bk
+
+def sources(bk,pm):
+    """every link in the book, grouped the way the book is: series, visit, then each figure on one line"""
+    c=bk.c
+    def page(first):
+        l,r,b,t=bk.box()
+        if first:
+            c.bookmarkPage('figs'); c.addOutlineEntry('Image sources','figs',0); bk.mark('figs'); bk.mark('index')
+            bk.text(l,t-34,'Image sources','Disp',30,INK)
+            bk.para('Every photograph in this book, by figure number. All photographs by Jacob Hadjiyanis, CC BY 4.0. Each has an iNaturalist photo page and, where a full-resolution original exists, a Wikimedia Commons file page.',l,t-48,(r-l)*0.8,ParagraphStyle('i',fontName='Body',fontSize=8.6,leading=12.4,textColor=DIM))
+            y=t-96
+            for lab,u in [('All observations on iNaturalist','https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any'),('All time series on Wikimedia Commons',SERIES_ROOT),('Project repository (GitHub)','https://'+REPO),('This book (DOI)','https://doi.org/'+DOI)]:
+                bk.text(l,y,lab,'FigS',7.6,INK); c.setFont('Fig',7.2); c.setFillColor(GOLD); c.drawString(l+1.9*inch,y,u.replace('https://','')); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=11.5
+            return l,r,b,y-16
+        return l,r,b,t
+    l,r,b,y=page(True)
+    CI=0.3*inch; CC=l+CI+1.62*inch
+    for g in GROUPS:
+        for s in [s for s in S if s['g']==g]:
+            if y-60<b: bk.end(); l,r,b,y=page(False)
+            bk.text(l,y,s['n'],'Disp',12,INK); y-=11
+            su=SERIESURL.get(s['n']) or next((COMMONS[o] for o in s['o'] if o in COMMONS),None)
+            if su:
+                c.setFont('Fig',6.4); c.setFillColor(GOLD); c.drawString(l,y,su.replace('https://','')); c.linkURL(su,(l,y-2,r,y+7),relative=0)
+            y-=13
+            for o in s['o']:
+                if y-12-8.2*len(PH_OF[o])<b: bk.end(); l,r,b,y=page(False)
+                u=f'inaturalist.org/observations/{o}'
+                c.setFont('FigS',6.8); c.setFillColor(INK); c.drawString(l,y,fdate(o));
+                c.setFont('Body',7.6); c.drawString(l+0.48*inch,y,O[o][2])
+                c.setFont('Fig',6.6); c.setFillColor(GOLD); c.drawString(CC,y,u); c.linkURL('https://www.'+u,(CC,y-2,CC+1.8*inch,y+7),relative=0)
+                c.setFillColor(DIM); c.drawRightString(r,y,'p. '+str(pm.get(f'o:{o}',''))); y-=9.4
+                for p in PH_OF[o]:
+                    c.setFont('FigS',6); c.setFillColor(GOLD); c.drawRightString(l+CI-5,y,str(FIG[p]))
+                    iu=f'inaturalist.org/photos/{p}'; c.setFont('Fig',5.9); c.setFillColor(DIM); c.drawString(l+CI,y,iu); c.linkURL('https://www.'+iu,(l+CI,y-2,CC-6,y+6),relative=0)
+                    cu=CFILE.get(p)
+                    if cu:
+                        fs=5.9
+                        while c.stringWidth(cu,'Fig',fs)>r-CC-0.3*inch and fs>4.6: fs-=0.1
+                        c.setFont('Fig',fs); c.setFillColor(INK); c.drawString(CC,y,cu); c.linkURL('https://'+cu,(CC,y-2,r,y+6),relative=0)
+                    else: c.setFont('Ital',5.9); c.setFillColor(DIM); c.drawString(CC,y,'not on Commons')
+                    c.setFont('Fig',5.6); c.setFillColor(FAINT); c.drawRightString(r,y,str(pm.get('fig:'+str(p),'')))
+                    y-=8.2
+                y-=5
+            y-=10
+    srcs={}
+    for k in BLIPS:
+        for bl in BLIPS[k]:
+            for lab,u in bl['sources']: srcs.setdefault(u,lab)
+    if srcs:
+        if y-30-21*len(srcs)<b: bk.end(); l,r,b,y=page(False)
+        bk.text(l,y,'Sources for the notes in the series openers','Disp',12,INK); y-=14
+        for u,lab in srcs.items():
+            c.setFont('Body',7.6); c.setFillColor(INK); c.drawString(l,y,re.sub(r'\*(.+?)\*',r'\1',lab)); y-=9.5
+            uu=u.replace('https://',''); fs=6.6
+            while c.stringWidth(uu,'Fig',fs)>r-l and fs>4.8: fs-=0.1
+            c.setFont('Fig',fs); c.setFillColor(GOLD); c.drawString(l,y,uu); c.linkURL(u,(l,y-2,r,y+7),relative=0); y-=12
+    bk.end()
 
 if __name__=='__main__':
-    out=sys.argv[1] if len(sys.argv)>1 else os.path.join(BK,'book.pdf')
-    pm={}
-    for rnd in range(3):
-        GROW=(rnd==0)
-        bk=build(out,pm); pm=bk.newpm
-    print('photos added to fill pages',{k:v for k,v in EXTRA.items()})
-    print('pages',bk.n-1,'photos placed',bk.used_photos,'figs',len(FIG))
-    sm=sorted(bk.placed,key=lambda x:x[3]*x[4])[:5]; print('smallest prints (in)',[(p,round(a,2),round(b,2)) for o,p,x,a,b in sm])
-    print('lowest effective ppi',[(o,p,round(x)) for o,p,x,*_ in sorted(bk.placed,key=lambda x:x[2])[:4]])
-    with open(f'{BK}/picks.csv','w',newline='') as f:
-        w=csv.writer(f); w.writerow(['story','obs','date','name','photos_in_book','sources','page'])
-        for s in S:
-            for oid in s['o']: ph=picks(oid); w.writerow([s['n'],oid,dt(oid),O[oid][2],' '.join(map(str,ph)),' '.join(SRC[str(p)][0] for p in ph),pm.get(f'o:{oid}')])
+    out=sys.argv[1]; pm={}
+    for rnd in range(3): bk=build(out,pm); pm=bk.newpm
+    print('pages',bk.n-1,'photos placed',len(bk.placed),'unique',len({p for _,p,*_ in bk.placed}),'figs',len(FIG))
+    print('smallest prints (in)',[(p,round(a,2),round(b_,2)) for o,p,x,a,b_ in sorted(bk.placed,key=lambda x:x[3]*x[4])[:4]])
+    print('lowest ppi',[(p,round(x)) for o,p,x,*_ in sorted(bk.placed,key=lambda x:x[2])[:6]])
+    json.dump(pm,open(f'{BK}/pagemap.json','w'))
