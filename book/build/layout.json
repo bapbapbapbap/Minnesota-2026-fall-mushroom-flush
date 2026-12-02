@@ -1,0 +1,19 @@
+{
+ "_comment": "Layout choices for the v4 book. full_bleed: photos (iNaturalist photo ids) printed edge to edge on their own page, right after their visit's first page; use photos with a full-resolution original. plates: series ids (from S.js) that close with a time-lapse plate, and the series whose repeat subjects it shows; \"pair\" uses pair_crops. pair_crops: the golden pholiota pair, [photo id, crop centre x, crop centre y, share of the short side kept]. Edit and rebuild.",
+ "full_bleed": [760541127, 744466096, 749743346, 749745573, 741830020, 743563502, 741835747, 746756872, 745412741],
+ "plates": {
+  "shaggy-scalycap": ["shaggy-scalycap"],
+  "golden-pholiota": "pair",
+  "bears-head-tooth": ["coral-tooth", "bears-head-tooth"],
+  "northern-tooth": ["northern-tooth"],
+  "ravenels-stinkhorn": ["ravenels-stinkhorn"]
+ },
+ "pair_crops": [
+  [742974188, 0.56, 0.42, 0.92],
+  [746229845, 0.53, 0.47, 0.80],
+  [747162617, 0.55, 0.42, 0.80],
+  [756420801, 0.58, 0.50, 0.82],
+  [756842739, 0.57, 0.47, 0.82],
+  [757561226, 0.52, 0.50, 0.85]
+ ]
+}
