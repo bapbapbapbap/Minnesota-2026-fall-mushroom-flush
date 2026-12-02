@@ -36,7 +36,7 @@ BLIPS={k:v for k,v in json.load(open(f'{_HERE}/blips.json',encoding='utf-8')).it
 VERSION='Version 4, December 2026.'
 TITLE="Fall Flush at Saint John's Arboretum (2026)"
 REPO='github.com/bapbapbapbap/fall-flush-saint-johns-arboretum'
-DOI='10.5281/zenodo.24735472'
+DOI='10.5281/zenodo.24735471'   # concept DOI: always resolves to the newest version
 def ital(t): return re.sub(r'\*(.+?)\*',r'<i>\1</i>',E(t))
 def blips(key): return ''.join(f'<p class="blip">{ital(b["text"])} <span class="bsrc">\u2014 '+'; '.join(f'<a href="{E(u)}">{ital(l)}</a>' for l,u in b['sources'])+'</span></p>' for b in BLIPS.get(key,[]))
 def sparas(key): return ''.join(f'<p>{E(p.strip())}</p>' for p in re.sub(r'\{page:[^}]+\}','later in this book',STORY.get(key,'')).split('\n\n') if p.strip())

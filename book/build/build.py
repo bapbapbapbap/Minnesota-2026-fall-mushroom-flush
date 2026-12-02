@@ -40,7 +40,7 @@ VG=0.17*inch        # gap between rows, down (room for the figure number)
 PPI=int(os.environ.get("PPI","330"))
 TITLE="Fall Flush at Saint John's Arboretum (2026)"
 VERSION='Version 4, December 2026.'
-DOI='10.5281/zenodo.24735472'
+DOI='10.5281/zenodo.24735471'   # concept DOI: always resolves to the newest version
 REPO='github.com/bapbapbapbap/fall-flush-saint-johns-arboretum'
 
 # ---------- data ----------

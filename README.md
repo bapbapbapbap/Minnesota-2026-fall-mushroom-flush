@@ -13,8 +13,8 @@ This repository is the project's home: the book, the photos, and everything used
 **[Download the print PDF, screen PDF and EPUB (book v4)](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v4)**
 
 *Fall Flush at Saint John's Arboretum (2026)*, by Jacob Hadjiyanis, assisted by Claude. Not for sale; free to download,
-print and share. DOI: [10.5281/zenodo.24735472](https://doi.org/10.5281/zenodo.24735472) (archived on
-[Zenodo](https://zenodo.org/records/24735472)).
+print and share. DOI: [10.5281/zenodo.24735471](https://doi.org/10.5281/zenodo.24735471), which always resolves to the newest version
+(archived on [Zenodo](https://doi.org/10.5281/zenodo.24735471)).
 
 - 174 photos across 46 visits, one visit to a page, each led by its first photo with the days since its series began set large.
 - Every series opens with its visits drawn to scale on a day axis; every visit page carries the same axis with that visit marked.
