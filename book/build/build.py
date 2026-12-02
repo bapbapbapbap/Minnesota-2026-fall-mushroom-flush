@@ -557,45 +557,32 @@ def plate_cover(bk,ground):
     c.setFillColor(bg); c.rect(0,0,PW,PH,stroke=0,fill=1)
     x0=bk.x0; L=x0+0.7*inch; R=x0+TW-0.55*inch
     top=B+TH; rows=lapse_rows(); mx=max(len(o) for _,o in rows)
-    # a mosaic: subjects in book order, broken into lines; every line runs the full width,
-    # so its thumbnails are as large as its count allows. Breaks chosen to fill the height.
-    M=float(os.environ.get('CM','0.42'))*inch; L=x0+M; R=x0+TW-M; W=R-L
-    g=0.035*inch; sg=0.16*inch; lab=0.22*inch
+    # an even grid: every thumbnail the same size, the subjects in book order reading left to right
+    # like text, each name above the thumbnail its run starts on. Column count chosen for the largest size.
+    M=0.42*inch; L=x0+M; R=x0+TW-M; W=R-L
+    g=0.05*inch; lab=0.22*inch
     ytop=top-0.5*inch; ybot=B+1.66*inch; HA=ytop-ybot
-    def lh(line):
-        n=sum(len(o) for _,o in line); gaps=g*(n-len(line))+sg*(len(line)-1)
-        return (W-gaps)/n
-    best_=None; k=len(rows)
-    for mask in range(1<<(k-1)):
-        lines=[[rows[0]]]
-        for i in range(1,k):
-            if mask>>(i-1)&1: lines.append([rows[i]])
-            else: lines[-1].append(rows[i])
-        hs=[lh(li) for li in lines]
-        if max(hs)/min(hs)>float(os.environ.get('CR','1.9')): continue
-        tot=sum(hs)+lab*len(lines); sc=min(1,(HA-lab*len(lines))/sum(hs))   # too tall: shrink the photos, keep the labels
-        hs=[h*sc for h in hs]; tot=sum(hs)+lab*len(lines)
-        area=sum(h*h*sum(len(o) for _,o in li) for h,li in zip(hs,lines))
-        if best_ is None or area>best_[0]: best_=(area,lines,hs,tot,sc)
-    _,lines,hs,tot,sc=best_
-    y=ytop-(HA-tot)/2
-    lwid=lambda li,h: sum(len(o) for _,o in li)*h+g*(sum(len(o) for _,o in li)-len(li))+sg*(len(li)-1)
-    edge=(W-max(lwid(li,h) for li,h in zip(lines,hs)))/2      # how far the widest line sits in from the margins
-    for li,h in zip(lines,hs):
-        n=sum(len(o) for _,o in li); lw=lwid(li,h)
-        x=L+(W-lw)/2
-        for nm,obs in li:
-            bk.text(x,y-lab+5.5,nm.upper(),'FigS',6.6,ink,cs=1.3)
-            f0=min(obs,key=dt)
-            for o in obs:
-                yb=y-lab-h; c.drawImage(sqc(PH_OF[o][0],round(h/72*330)),x,yb,h,h)
-                c.linkRect('',f'o:{o}',(x,yb,x+h,yb+h),relative=0)
-                d=str((d_of(o)-d_of(f0)).days); c.setFont('FigS',6.4); tw_=c.stringWidth(d,'FigS',6.4)
-                c.setFillColor(Color(0.05,0.08,0.06,0.62)); c.rect(x,yb,tw_+6,10,stroke=0,fill=1)
-                c.setFillColor(gold); c.drawString(x+3,yb+3,d)
-                x+=h+g
-            x+=sg-g
-        y-=lab+h
+    cells=[(nm,o,min(obs,key=dt),k==0) for nm,obs in rows for k,o in enumerate(obs)]; N=len(cells)
+    best_=None
+    for nc in range(3,11):
+        nr=math.ceil(N/nc); side=min((W-g*(nc-1))/nc,(HA-lab*nr)/nr)
+        if best_ is None or side>best_[1]+0.01: best_=(nc,side,nr)
+    nc,side,nr=best_
+    gw=nc*side+g*(nc-1); gh=nr*(side+lab); edge=(W-gw)/2
+    y=ytop-(HA-gh)/2
+    for i,(nm,o,f0,start) in enumerate(cells):
+        col=i%nc; row=i//nc; x=L+edge+col*(side+g); yt=y-row*(side+lab)
+        if start: bk.text(x,yt-lab+5.5,nm.upper(),'FigS',6.6,ink,cs=1.3)
+        # a hairline over each series' run, carried onto the next line when it wraps
+        nxt=cells[i+1] if i+1<N else None; same_next=nxt is not None and not nxt[3] and col<nc-1
+        c.setStrokeColor(dim); c.setLineWidth(0.5); yl=yt-lab+2
+        x1=x+side+(g if same_next else 0); x0_=x+(0 if not start else c.stringWidth(nm.upper(),'FigS',6.6)+1.3*len(nm)+5)
+        if x1>x0_: c.line(x0_,yl,x1,yl)
+        yb=yt-lab-side; c.drawImage(sqc(PH_OF[o][0],round(side/72*330)),x,yb,side,side)
+        c.linkRect('',f'o:{o}',(x,yb,x+side,yb+side),relative=0)
+        d=str((d_of(o)-d_of(f0)).days); c.setFont('FigS',6.4); tw_=c.stringWidth(d,'FigS',6.4)
+        c.setFillColor(Color(0.05,0.08,0.06,0.62)); c.rect(x,yb,tw_+6,10,stroke=0,fill=1)
+        c.setFillColor(gold); c.drawString(x+3,yb+3,d)
     L=x0+M+edge; R=x0+TW-M-edge   # title and byline on the mosaic's edges
     bk.text(L-2,B+0.9*inch,'Fall Flush','Disp',50,ink)
     bk.text(L,B+0.58*inch,"at Saint John's Arboretum, 2026",'DispI',14,dim)
