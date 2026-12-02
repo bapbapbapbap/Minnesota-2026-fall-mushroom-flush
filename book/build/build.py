@@ -489,6 +489,14 @@ def divider(bk,group,stories):
     bk.text(l,B+1.5*inch,group,'Disp',fs,white)
     c.setFont('Fig',9.5); c.setFillColor(Color(1,1,1,0.8))
     c.drawString(l,B+1.12*inch,'   ·   '.join(s['n'] for s in stories))
+    if group=='About the author' and 'standing' in LAYOUT:
+        sd=LAYOUT['standing']; a_=date.fromisoformat(sd['as_of'])
+        t_=(f"{sd['project']}, iNaturalist   ·   most observations and species of {sd['observers']} observers   ·   "
+            f"{sd['observations'][0]} of {sd['observations'][1]} observations   ·   {sd['species'][0]} of {sd['species'][1]} species   ·   {a_.strftime('%B')} {a_.day}, {a_.year}")
+        fs_=7.6
+        while c.stringWidth(t_,'Fig',fs_)>Wd and fs_>5.5: fs_-=0.1
+        c.setFont('Fig',fs_); c.setFillColor(Color(1,1,1,0.6)); c.drawString(l,B+0.9*inch,t_)
+        c.linkURL(sd['url'],(l,B+0.9*inch-2,l+c.stringWidth(t_,'Fig',fs_),B+0.9*inch+8),relative=0)
     ps=story_paras(bk,'group:'+group)
     if ps:
         st=ParagraphStyle('dv',fontName='Body',fontSize=10.6,leading=15.6,textColor=Color(1,1,1,0.93),spaceAfter=7)
@@ -635,7 +643,7 @@ def sources(bk,pm):
             bk.text(l,t-34,'Image sources','Disp',30,INK)
             bk.para('Every photograph in this book, by figure number. All photographs by Jacob Hadjiyanis, CC BY 4.0. Each has an iNaturalist photo page and, where a full-resolution original exists, a Wikimedia Commons file page.',l,t-48,(r-l)*0.8,ParagraphStyle('i',fontName='Body',fontSize=8.6,leading=12.4,textColor=DIM))
             y=t-96
-            for lab,u in [('All observations on iNaturalist','https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any'),('All time series on Wikimedia Commons',SERIES_ROOT),('Project repository (GitHub)','https://'+REPO),('This book (DOI)','https://doi.org/'+DOI)]:
+            for lab,u in [('All observations on iNaturalist','https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any'),('All time series on Wikimedia Commons',SERIES_ROOT),('Project repository (GitHub)','https://'+REPO),('This book (DOI)','https://doi.org/'+DOI)]+([(LAYOUT['standing']['project']+' (iNaturalist)',LAYOUT['standing']['url'])] if 'standing' in LAYOUT else []):
                 bk.text(l,y,lab,'FigS',7.6,INK); c.setFont('Fig',7.2); c.setFillColor(GOLD); c.drawString(l+1.9*inch,y,u.replace('https://','')); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=11.5
             return l,r,b,y-16
         return l,r,b,t

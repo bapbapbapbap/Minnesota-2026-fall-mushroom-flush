@@ -168,7 +168,11 @@ for gi,g in enumerate(GROUPS):
         if g in DIV: cand=[DIV[g]]+cand
         IMGS.add(efull(fb)); art=f'<img class="divimg" src="../images/{fb}.jpg" alt="Fig. {FIG[cand[0]]}"/><span class="fig">Fig. {FIG[cand[0]]}</span>'
     else: art=''
-    body=f'<section class="divider" epub:type="part">{art}<h1>{E(g)}</h1><p class="list">{" · ".join(E(s["n"]) for s in sts)}</p><div class="sstory">{sparas("group:"+g)}</div></section>'
+    st_=''
+    if g=='About the author' and 'standing' in LAYOUT:
+        sd=LAYOUT['standing']; a_=date.fromisoformat(sd['as_of'])
+        st_=f'<p class="list"><a href="{E(sd["url"])}">{E(sd["project"])}, iNaturalist</a> · most observations and species of {sd["observers"]} observers · {sd["observations"][0]} of {sd["observations"][1]} observations · {sd["species"][0]} of {sd["species"][1]} species · {a_.strftime("%B")} {a_.day}, {a_.year}</p>'
+    body=f'<section class="divider" epub:type="part">{art}<h1>{E(g)}</h1><p class="list">{" · ".join(E(s["n"]) for s in sts)}</p>{st_}<div class="sstory">{sparas("group:"+g)}</div></section>'
     files[gname]=(g,page(g,body),''); order.append(gname)
     sub=[]
     for s in sts:
@@ -212,7 +216,7 @@ for p in [x.strip() for x in md.split('\n\n') if x.strip() and not x.strip().sta
 files['about.xhtml']=('About the photographs',page('About the photographs','<section epub:type="afterword"><h1>About the photographs</h1>'+''.join(ps)+'</section>'),''); order.append('about.xhtml')
 # index of links
 ix=['<section epub:type="appendix"><h1>Index of links</h1>',
-    f'<p class="ixtop"><a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">All observations on iNaturalist</a><br/><a href="{SERIES_ROOT}">All time series on Wikimedia Commons</a><br/><a href="https://{REPO}">Project repository on GitHub</a><br/><a href="https://doi.org/{DOI}">This book (DOI)</a></p>']
+    f'<p class="ixtop"><a href="https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&amp;verifiable=any">All observations on iNaturalist</a><br/><a href="{SERIES_ROOT}">All time series on Wikimedia Commons</a><br/><a href="https://{REPO}">Project repository on GitHub</a><br/><a href="https://doi.org/{DOI}">This book (DOI)</a>'+(f'<br/><a href="{E(LAYOUT["standing"]["url"])}">{E(LAYOUT["standing"]["project"])} (iNaturalist)</a>' if "standing" in LAYOUT else "")+'</p>']
 for s in S:
     su=SERIESURL.get(s['n']) or next((COMMONS[o] for o in s['o'] if o in COMMONS),None)
     ix.append(f'<h3><a href="{s["id"]}.xhtml#top">{E(s["n"])}</a> <span class="ixg">{E(s["g"])}</span></h3>')
