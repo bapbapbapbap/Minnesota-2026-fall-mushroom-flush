@@ -557,20 +557,31 @@ def plate_cover(bk,ground):
     c.setFillColor(bg); c.rect(0,0,PW,PH,stroke=0,fill=1)
     x0=bk.x0; L=x0+0.7*inch; R=x0+TW-0.55*inch
     top=B+TH; rows=lapse_rows(); mx=max(len(o) for _,o in rows)
-    NC=1.12*inch; gap=0.05*inch; lab=0.17*inch
-    ytop=top-0.6*inch; ybot=B+1.55*inch
-    side=min((R-L-NC-gap*(mx-1))/mx,((ytop-ybot)-lab*len(rows))/len(rows)); pitch=side+lab
-    ns=ParagraphStyle('nm',fontName='Body',fontSize=7.8,leading=9.4,textColor=ink)
-    y=ytop
-    for nm,obs in rows:
-        first=min(obs,key=dt); yb=y-side
-        p_=Paragraph(esc(nm),ns); _,hh=p_.wrap(NC-0.12*inch,99); p_.drawOn(c,L,yb+side/2-hh/2+1)
-        for k,o in enumerate(obs):
-            x=L+NC+k*(side+gap); p=PH_OF[o][0]
-            c.drawImage(sqc(p,round(side/72*330)),x,yb,side,side)
-            c.linkRect('',f'o:{o}',(x,yb,x+side,yb+side),relative=0)
-            c.setFont('FigS',5.6); c.setFillColor(gold); c.drawString(x,yb-7.2,str((d_of(o)-d_of(first)).days))
-        y-=pitch
+    # each series' row under its name, short rows sharing a line, thumbnails as large as the cover allows
+    gap=0.05*inch; sgap=0.24*inch; lab=0.2*inch; dl=0.13*inch; lgap=0.1*inch
+    ytop=top-0.55*inch; ybot=B+1.45*inch
+    def flow(side,draw=False):
+        x=L; y=ytop; first_line=True
+        for nm,obs in rows:
+            need=len(obs)*side+(len(obs)-1)*gap
+            if x>L and x+min(need,R-L)>R+0.5: x=L; y-=lab+side+dl+lgap
+            if draw: bk.text(x,y-9,nm.upper(),'FigS',6.6,ink,cs=1.3)
+            f0=min(obs,key=dt); xs=x
+            for k,o in enumerate(obs):
+                if xs+side>R+0.5: xs=L; y-=lab+side+dl+lgap
+                if draw:
+                    yb=y-lab-side; c.drawImage(sqc(PH_OF[o][0],round(side/72*330)),xs,yb,side,side)
+                    c.linkRect('',f'o:{o}',(xs,yb,xs+side,yb+side),relative=0)
+                    c.setFont('FigS',5.8); c.setFillColor(gold); c.drawString(xs,yb-7.4,str((d_of(o)-d_of(f0)).days))
+                xs+=side+gap
+            x=xs-gap+sgap
+        return y-(lab+side+dl)
+    lo,hi=0.4*inch,2.5*inch
+    for _ in range(40):
+        m=(lo+hi)/2
+        if flow(m)>=ybot: lo=m
+        else: hi=m
+    flow(lo,True)
     bk.text(L-2,B+0.9*inch,'Fall Flush','Disp',50,ink)
     bk.text(L,B+0.58*inch,"at Saint John's Arboretum, 2026",'DispI',14,dim)
     bk.text(R,B+0.9*inch,'JACOB HADJIYANIS','FigS',8.5,ink,cs=2.2,right=True)
@@ -596,7 +607,7 @@ def build(path,pm):
      f"DOI: doi.org/{DOI}",
      f"Project files, scripts and source for this book: {REPO}",
      f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
-     "Cover: every series followed across more than one visit, one row each, from the lead photograph of each visit; the small numbers are days since the first visit."]
+     "Cover: every subject followed across more than one visit, under its name, from the lead photograph of each visit; the small numbers are days since the first visit."]
     yy=b+sum(Paragraph(p,cs).wrap(W*0.72,9999)[1]+6 for p in txt)
     for p in txt: yy-=bk.para(p,l,yy,W*0.72,cs)+6
     QD=0.85*inch; bk.qr('https://doi.org/'+DOI,r-QD,b,QD,INK)

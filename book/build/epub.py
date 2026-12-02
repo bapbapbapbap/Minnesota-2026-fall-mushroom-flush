@@ -150,7 +150,7 @@ col=f'''<section class="colophon" epub:type="copyright-page">
 <p>Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {GDATE}; other visits carry the photographer's identification. The link on each visit shows its current status.</p>
 <p>Project files, scripts and source for this book: <a href="https://{REPO}">{REPO}</a></p>
 <p>This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Each visit carries its date, time, and the number of days since the first visit in its series. Every photograph carries a figure number; the <a href="figures.xhtml">Image sources</a> list at the back gives each figure's iNaturalist and Wikimedia Commons link.</p>
-<p>Cover: every series followed across more than one visit, one row each, from the lead photograph of each visit; the small numbers are days since the first visit.</p>
+<p>Cover: every subject followed across more than one visit, under its name, from the lead photograph of each visit; the small numbers are days since the first visit.</p>
 </section>'''
 files['colophon.xhtml']=('Title page',page('Title page',col),'')
 
