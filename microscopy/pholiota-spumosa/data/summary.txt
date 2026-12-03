@@ -1,0 +1,12 @@
+photo: 20261203_113325.jpg
+field stop: 2552.1 px across (circle-fit residual sd 1.7 px, 279 edge points)
+calibration: FN20 / 40x = 500 um field -> 0.1959 um/px
+candidate spots: 215; automatic fits: 38; clean (visual check): 3 [5, 8, 27]
+
+length um: mean 5.42  sd 0.27  95% CI of mean (t, 2 df) 4.76-6.09  range 5.12-5.60
+width um : mean 3.89  sd 0.42  95% CI of mean (t, 2 df) 2.85-4.92  range 3.62-4.37
+Q        : mean 1.41  sd 0.21  95% CI of mean (t, 2 df) 0.90-1.93  range 1.17-1.53
+
+systematic bands on the means (not in the CI):
+  edge definition 30%/70%: length 5.09-5.75 um, width 3.70-4.11 um
+  field number FN18-FN22: length 4.88-5.97 um, width 3.50-4.28 um

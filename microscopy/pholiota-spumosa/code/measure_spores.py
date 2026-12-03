@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""
+measure_spores.py - spore length and width from a phone photo taken through a
+microscope eyepiece, calibrated against the eyepiece's own field stop.
+
+  python3 measure_spores.py ../photos/20261203_113325.jpg --keep 5 8 27
+
+1. Calibration: the field stop (the sharp ring in the photo) is fit with a
+   circle. At the specimen its diameter is FN / objective magnification, so
+   um_per_px = (FN * 1000 / obj) / ring_diameter_px.
+2. Candidates: Laplacian-of-Gaussian blobs on the green channel, normalised by
+   its smoothed background, inside the lit part of the field.
+3. Fit: 48 rays from each candidate centre. On each ray the edge is where
+   brightness climbs from the spore's dark rim back toward background, at 30%,
+   50% and 70% of that rise. Rays that run into a neighbour are dropped, so a
+   spore touching others is fit from its free outline. RANSAC + direct
+   least-squares ellipse fit (Fitzgibbon 1999); reported size = 50% edge.
+4. Automatic pass: >= 14 inlier rays, RMS < 0.8 px, largest uncovered arc
+   <= 150 deg, plausible size and Q.
+5. Visual check (by eye, on figures/candidates_raw.jpg, which has no ellipses
+   drawn): single spore, in focus, not stacked. The ids that pass go in --keep.
+
+Outputs (written to ../data and ../figures):
+  data/candidates.csv          every automatic fit, with id and clean flag
+  data/clean_spores.csv        the kept spores only
+  data/summary.txt             means, sd, 95% CI (t), systematic bands
+  figures/candidates_fits.jpg  every automatic fit with its ellipse
+  figures/candidates_raw.jpg   the same spots, no ellipse (for the visual check)
+  figures/clean_spores.png     the kept spores, 8x, with 5 um scale bars
+"""
+import argparse, csv, math, os
+import numpy as np
+from PIL import Image, ImageOps, ImageDraw, ImageFont
+from scipy import ndimage as ndi, stats
+from skimage import feature
+import spore_measure as S
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def fit_partial(cy, cx, edges, n_rays=48):
+    ang = np.linspace(0, 2 * np.pi, n_rays, endpoint=False)
+    ok = ~np.isnan(edges)
+    if ok.sum() < 16:
+        return None
+    pts = np.c_[cx + edges[ok] * np.cos(ang[ok]), cy + edges[ok] * np.sin(ang[ok])]
+    angs = ang[ok]
+    rng = np.random.default_rng(0)
+    best = None
+    for _ in range(150):
+        p = S.ellipse_direct(pts[rng.choice(len(pts), 6, replace=False)])
+        if p is None or p[2] > 30 or p[3] < 4:
+            continue
+        inl = S.ellipse_resid(p, pts) < 1.0
+        if best is None or inl.sum() > best.sum():
+            best = inl
+    if best is None or best.sum() < 14:
+        return None
+    a_in = np.sort(angs[best])
+    gap = np.max(np.diff(np.r_[a_in, a_in[0] + 2 * np.pi]))
+    p = S.ellipse_direct(pts[best])
+    if p is None:
+        return None
+    res = S.ellipse_resid(p, pts[best])
+    return dict(p=p, rms=float(np.sqrt((res ** 2).mean())), n_in=int(best.sum()), gap=math.degrees(gap))
+
+
+def ellipse_xy(s, x0, y0, z, a=None, b=None):
+    a = s["L"] / 2 if a is None else a
+    b = s["W"] / 2 if b is None else b
+    t = np.linspace(0, 2 * np.pi, 120)
+    xs = (s["x"] - x0 + a * np.cos(t) * np.cos(s["th"]) - b * np.sin(t) * np.sin(s["th"])) * z
+    ys = (s["y"] - y0 + a * np.cos(t) * np.sin(s["th"]) + b * np.sin(t) * np.cos(s["th"])) * z
+    pts = list(zip(xs, ys))
+    return pts + [pts[0]]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("photo")
+    ap.add_argument("--fn", type=float, default=20, help="eyepiece field number (assumed 20)")
+    ap.add_argument("--obj", type=float, default=40, help="objective magnification")
+    ap.add_argument("--keep", type=int, nargs="*", default=[], help="candidate ids that pass the visual check")
+    ap.add_argument("--outdir", default=os.path.join(HERE, ".."))
+    args = ap.parse_args()
+    data_dir, fig_dir = os.path.join(args.outdir, "data"), os.path.join(args.outdir, "figures")
+    os.makedirs(data_dir, exist_ok=True); os.makedirs(fig_dir, exist_ok=True)
+
+    im = ImageOps.exif_transpose(Image.open(args.photo)).convert("RGB")
+    a = np.asarray(im).astype(float)
+    cx0, cy0, r, ring_sd, ring_se, ring_n = S.field_stop(a.mean(2))
+    upp = args.fn * 1000 / args.obj / (2 * r)
+
+    G = a[:, :, 1]
+    bg = ndi.gaussian_filter(G, 80)
+    norm = G / np.maximum(bg, 1)
+    Y, X = np.mgrid[0:G.shape[0], 0:G.shape[1]]
+    lit = (bg > 0.8 * np.percentile(bg, 95)) & (np.hypot(X - cx0, Y - cy0) < r - 40)
+    small = ndi.gaussian_filter(np.clip(1 - norm, 0, None), 1.0)[::2, ::2]
+    blobs = feature.blob_log(small, min_sigma=3, max_sigma=7, num_sigma=5, threshold=0.01, overlap=0.5)
+    seeds = [(int(y * 2), int(x * 2)) for y, x, _ in blobs if lit[int(y * 2), int(x * 2)]]
+
+    out = []
+    for by, bx in seeds:
+        cy, cx, f = float(by), float(bx), None
+        for _ in range(3):
+            _, e = S.ray_edges(norm, cy, cx)
+            g = fit_partial(cy, cx, e[0.5])
+            if g is None:
+                break
+            cx, cy = g["p"][0], g["p"][1]
+            f = g
+        if f is None:
+            continue
+        _, e = S.ray_edges(norm, cy, cx)
+        fits = {fr: fit_partial(cy, cx, e[fr]) for fr in S.EDGE_FRACS}
+        m = fits[0.5]
+        if m is None:
+            continue
+        xc, yc, A, B, th = m["p"]
+        L, W = 2 * A, 2 * B
+        if not (18 < L < 50 and 12 < W < 36 and 1.0 <= L / W < 2.4 and m["rms"] < 0.8 and m["gap"] <= 150):
+            continue
+        if math.hypot(xc - bx, yc - by) > 12:
+            continue
+        rec = dict(x=xc, y=yc, th=th, L=L, W=W, rms=m["rms"], n_in=m["n_in"], gap=m["gap"])
+        for fr, k in ((0.3, "30"), (0.7, "70")):
+            rec["L" + k] = 2 * fits[fr]["p"][2] if fits[fr] else np.nan
+            rec["W" + k] = 2 * fits[fr]["p"][3] if fits[fr] else np.nan
+        out.append(rec)
+
+    out.sort(key=lambda s: s["rms"])
+    kept = []
+    for s in out:
+        if all(math.hypot(s["x"] - k["x"], s["y"] - k["y"]) > 12 for k in kept):
+            kept.append(s)
+    kept.sort(key=lambda s: (round(s["y"] / 120), s["x"]))
+    for i, s in enumerate(kept, 1):
+        s["id"] = i
+    clean = [s for s in kept if s["id"] in set(args.keep)]
+
+    cols = ["id", "clean", "x_px", "y_px", "L_um", "W_um", "Q", "L_um_edge30", "W_um_edge30",
+            "L_um_edge70", "W_um_edge70", "inlier_rays_of_48", "max_gap_deg", "fit_rms_px"]
+
+    def row(s):
+        return {"id": s["id"], "clean": int(s in clean), "x_px": round(s["x"], 1), "y_px": round(s["y"], 1),
+                "L_um": round(s["L"] * upp, 3), "W_um": round(s["W"] * upp, 3), "Q": round(s["L"] / s["W"], 3),
+                "L_um_edge30": round(s["L30"] * upp, 3), "W_um_edge30": round(s["W30"] * upp, 3),
+                "L_um_edge70": round(s["L70"] * upp, 3), "W_um_edge70": round(s["W70"] * upp, 3),
+                "inlier_rays_of_48": s["n_in"], "max_gap_deg": round(s["gap"]), "fit_rms_px": round(s["rms"], 2)}
+
+    for name, rows in (("candidates.csv", kept), ("clean_spores.csv", clean)):
+        with open(os.path.join(data_dir, name), "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=cols)
+            w.writeheader()
+            for s in rows:
+                w.writerow(row(s))
+
+    # galleries
+    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 14)
+    R, Z, ncol = 30, 3, 10
+    T = 2 * R * Z
+    for name, draw in (("candidates_fits.jpg", True), ("candidates_raw.jpg", False)):
+        gal = Image.new("RGB", (ncol * T, ((len(kept) + ncol - 1) // ncol) * (T + 20)), "white")
+        gd = ImageDraw.Draw(gal)
+        for i, s in enumerate(kept):
+            x0, y0 = int(s["x"]) - R, int(s["y"]) - R
+            t = im.crop((x0, y0, x0 + 2 * R, y0 + 2 * R)).resize((T, T), Image.LANCZOS)
+            if draw:
+                ImageDraw.Draw(t).line(ellipse_xy(s, x0, y0, Z), fill=(255, 0, 0), width=1)
+            px, py = (i % ncol) * T, (i // ncol) * (T + 20)
+            gal.paste(t, (px, py))
+            label = f"#{s['id']} {s['L']*upp:.1f}x{s['W']*upp:.1f}" if draw else f"#{s['id']} ({int(s['x'])},{int(s['y'])})"
+            gd.text((px + 3, py + T + 2), label + (" KEEP" if s in clean else ""),
+                    fill=(0, 110, 0) if s in clean else "black", font=font)
+        gal.save(os.path.join(fig_dir, name), quality=90)
+
+    if clean:
+        big = ImageFont.truetype("DejaVuSans-Bold.ttf", 26)
+        R2, Z2 = 30, 8
+        T2 = 2 * R2 * Z2
+        fig = Image.new("RGB", (len(clean) * T2 + 40, T2 + 60), "white")
+        fd = ImageDraw.Draw(fig)
+        for n, s in enumerate(clean):
+            x0, y0 = int(s["x"]) - R2, int(s["y"]) - R2
+            t = im.crop((x0, y0, x0 + 2 * R2, y0 + 2 * R2)).resize((T2, T2), Image.LANCZOS)
+            td = ImageDraw.Draw(t)
+            td.line(ellipse_xy(s, x0, y0, Z2), fill=(220, 0, 0), width=2)
+            bar = 5 / upp * Z2
+            td.rectangle([T2 - 20 - bar, T2 - 30, T2 - 20, T2 - 22], fill="black")
+            td.text((T2 - 20 - bar, T2 - 62), "5 µm", fill="black", font=big)
+            px = 20 + n * T2
+            fig.paste(t, (px, 10))
+            fd.text((px + 6, T2 + 18), f"#{s['id']}  {s['L']*upp:.2f} × {s['W']*upp:.2f} µm  Q {s['L']/s['W']:.2f}",
+                    fill="black", font=big)
+        fig.save(os.path.join(fig_dir, "clean_spores.png"))
+
+    lines = [f"photo: {os.path.basename(args.photo)}",
+             f"field stop: {2*r:.1f} px across (circle-fit residual sd {ring_sd:.1f} px, {ring_n} edge points)",
+             f"calibration: FN{args.fn:g} / {args.obj:g}x = {args.fn*1000/args.obj:.0f} um field -> {upp:.4f} um/px",
+             f"candidate spots: {len(seeds)}; automatic fits: {len(kept)}; clean (visual check): {len(clean)} {sorted(args.keep)}", ""]
+    n = len(clean)
+    if n >= 2:
+        t = stats.t.ppf(0.975, n - 1)
+        for label, f in (("length um", lambda s: s["L"] * upp), ("width um ", lambda s: s["W"] * upp),
+                         ("Q        ", lambda s: s["L"] / s["W"])):
+            x = np.array([f(s) for s in clean])
+            mu, sd = x.mean(), x.std(ddof=1)
+            h = t * sd / math.sqrt(n)
+            lines.append(f"{label}: mean {mu:.2f}  sd {sd:.2f}  95% CI of mean (t, {n-1} df) {mu-h:.2f}-{mu+h:.2f}  range {x.min():.2f}-{x.max():.2f}")
+        L30 = np.mean([s["L30"] for s in clean]) * upp; L70 = np.mean([s["L70"] for s in clean]) * upp
+        W30 = np.mean([s["W30"] for s in clean]) * upp; W70 = np.mean([s["W70"] for s in clean]) * upp
+        Lm = np.mean([s["L"] for s in clean]) * upp; Wm = np.mean([s["W"] for s in clean]) * upp
+        lines += ["", "systematic bands on the means (not in the CI):",
+                  f"  edge definition 30%/70%: length {L30:.2f}-{L70:.2f} um, width {W30:.2f}-{W70:.2f} um",
+                  f"  field number FN18-FN22: length {Lm*0.9:.2f}-{Lm*1.1:.2f} um, width {Wm*0.9:.2f}-{Wm*1.1:.2f} um"]
+    with open(os.path.join(data_dir, "summary.txt"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
