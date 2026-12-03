@@ -77,6 +77,13 @@ SERIES_ROOT='https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026
 CFILE={}
 for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')):
     if r['Status']=='uploaded': CFILE[int(r['File'].split('_')[0])]='commons.wikimedia.org/wiki/File:'+r['Title'].replace(' ','_')
+# a phone photo reused on several iNat photos was uploaded once; manifest.csv lists every iNat photo it covers
+_mf=f'{P}/commons-upload/manifest.csv'
+if os.path.exists(_mf):
+    _byfile={r['File']:r['Title'] for r in csv.DictReader(open(f'{P}/commons-upload/upload-log.csv',encoding='utf-8-sig')) if r['Status']=='uploaded'}
+    for r in csv.DictReader(open(_mf,encoding='utf-8-sig')):
+        if r['File'] in _byfile:
+            for u in r['iNatPhotos'].split(): CFILE.setdefault(int(u.rsplit('/',1)[1]),'commons.wikimedia.org/wiki/File:'+_byfile[r['File']].replace(' ','_'))
 
 FIG={}
 for g in GROUPS:
