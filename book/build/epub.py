@@ -4,7 +4,7 @@ import json,re,os,csv,zipfile,uuid,html,io,sys,subprocess
 from datetime import date,datetime,timezone
 from PIL import Image,ImageDraw,ImageFont
 HOME=os.path.expanduser('~')
-# BOOK_WORK: work folder (holds img/, data.json, S.js, fonts/). PORTFOLIO: the portfolio folder (index.html, notes.md, commons-upload/).
+# BOOK_WORK: work folder (holds img/, data.json, S.js, fonts/). PORTFOLIO: the portfolio folder (index.html, commons-upload/); notes.md comes from this repository.
 _HERE=os.path.dirname(os.path.abspath(__file__))
 BK=os.environ.get('BOOK_WORK',_HERE); P=os.environ.get('PORTFOLIO',f'{HOME}/mnt/timeseries porfolio')
 # --- data (same as print) ---
@@ -227,7 +227,7 @@ for gi,g in enumerate(GROUPS):
     nav_items.append((gname,g,sub))
 
 # about
-md=open(f'{P}/notes.md',encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
+md=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','notes.md'),encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
 ps=[]
 for p in [x.strip() for x in md.split('\n\n') if x.strip() and not x.strip().startswith('Scripts')]:
     p=E(p); p=re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',p); p=re.sub(r'\[(.+?)\]\((.+?)\)',r'<a href="\2">\1</a>',p); p=re.sub(r'`(.+?)`',r'\1',p); ps.append(f'<p>{p}</p>')

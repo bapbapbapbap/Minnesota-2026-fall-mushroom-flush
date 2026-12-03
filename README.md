@@ -10,23 +10,24 @@ This repository is the project's home: the book, the photos, and everything used
 
 ## The book
 
-**[Download the print PDF, screen PDF and EPUB (book v4)](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v4)**
+**[Download the print PDF, screen PDF and EPUB (book v5)](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v5)**
 
 *Fall Flush at Saint John's Arboretum (2026)*, by Jacob Hadjiyanis, assisted by Claude. Not for sale; free to download,
 print and share. DOI: [10.5281/zenodo.24735471](https://doi.org/10.5281/zenodo.24735471), which always resolves to the newest version
 (archived on [Zenodo](https://doi.org/10.5281/zenodo.24735471)).
 
-- 174 photos across 46 visits, one visit to a page, each led by its first photo with the days since its series began set large.
+- 174 photos across 46 visits, one visit to a page (a single-visit series shares its page with its opener), each led by its first photo with the days since its series began set large. Each page's photos are arranged to fill it.
 - Every series opens with its visits drawn to scale on a day axis; every visit page carries the same axis with that visit marked.
 - Nine photos are printed full-bleed, and five series close with a time-lapse plate (`book/build/layout.json`).
-- The cover shows every series followed across more than one visit, one row each.
+- The cover shows every subject followed across more than one visit, in an even grid in book order.
 - Every photo has a figure number. The Image sources list at the back gives each figure's iNaturalist photo and
   Wikimedia Commons file, grouped by series and visit.
-- Print PDF: 8.5×11 in, 98 pages, with bleed (8.625×11.25 in), fonts embedded, ready for a print shop or print-on-demand.
-- Screen PDF: the same 98 pages trimmed to 8.5×11 in, without bleed, for reading on a screen or printing at home.
+- Print PDF: 8.5×11 in, 88 pages, with bleed (8.625×11.25 in), fonts embedded, ready for a print shop or print-on-demand.
+- Screen PDF: the same 88 pages trimmed to 8.5×11 in, without bleed, for reading on a screen or printing at home.
 - Visits whose identification is research grade on iNaturalist are marked as such, with the date checked in the colophon (`book/build/grades.json`; refresh with `python grades.py`).
 - Four short cited notes in the series openers (`book/build/blips.json`).
-- Earlier versions: [book v3](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v3) and [book v2](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v2) (several visits to a page, under the earlier title *Map of Saint John's Arboretum Mycology Timeseries, Fall 2026*); first edition (76 pages, up to three photos per visit): [book v1](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v1).
+- EPUB: laid out with tables and per-photo widths so it holds together in plain readers as well as full-featured ones.
+- Earlier versions: [book v4](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v4) (98 pages; the first under this title), [book v3](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v3) and [book v2](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v2) (several visits to a page, under the earlier title *Map of Saint John's Arboretum Mycology Timeseries, Fall 2026*); first edition (76 pages, up to three photos per visit): [book v1](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases/tag/book-v1).
 
 > This book records what grew and how it changed; it is not a guide to identification or edibility. Many wild mushrooms
 > are toxic, some fatally, and dangerous species can closely resemble edible ones. Nothing here should be used to decide

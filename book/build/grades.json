@@ -1,5 +1,5 @@
 {
  "_comment": "Which visits are research grade on iNaturalist, and on what date that was checked. The book marks these visits 'research grade' and says the date in the colophon; every other visit is printed with no mark. Refresh with: python grades.py",
- "as_of": "2026-12-01",
+ "as_of": "2026-12-02",
  "research": [404201388, 404201726, 407919587, 407922832, 407930375, 408396413, 408967118, 410012355, 411204946, 413400017]
 }

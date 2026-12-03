@@ -3,7 +3,7 @@ Photos from ../photo-picks.csv, text from stories.json, blips.json and the iNatu
 layout choices from layout.json. Run after prep.py:
   python3 build.py out.pdf print     (8.5x11 with bleed)
   python3 build.py out.pdf screen    (8.5x11, no bleed)
-BOOK_WORK: work folder prep.py filled (img/). PORTFOLIO: folder with index.html, notes.md, commons-upload/*.csv.
+BOOK_WORK: work folder prep.py filled (img/). PORTFOLIO: folder with index.html, commons-upload/*.csv (notes.md comes from this repository).
 PPI (default 330) sets the resolution photos are resampled to."""
 import json,re,os,csv,math,sys
 from reportlab.pdfgen import canvas
@@ -649,7 +649,7 @@ def build(path,pm):
     # about the photographs
     l,r,b,t=bk.box(); W=r-l; c.bookmarkPage('about'); c.addOutlineEntry('About the photographs','about',0); bk.mark('about')
     bk.text(l,t-34,'About the photographs','Disp',30,INK)
-    md=open(f'{P}/notes.md',encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
+    md=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','notes.md'),encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
     paras=[x.strip() for x in md.split('\n\n') if x.strip() and not x.strip().startswith('Scripts')]
     y=t-76; ab=ParagraphStyle('a',fontName='Body',fontSize=9.4,leading=14,textColor=INK)
     for p in paras:
