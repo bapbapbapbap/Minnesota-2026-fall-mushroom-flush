@@ -41,6 +41,7 @@ PPI=int(os.environ.get("PPI","330"))
 TITLE="Fall Flush at Saint John's Arboretum (2026)"
 VERSION='Version 5, December 2026.'
 DOI='10.5281/zenodo.24735471'   # concept DOI: always resolves to the newest version
+JOURNAL='https://www.inaturalist.org/journal/ieatfrogsandbugsanddirt/140603-fall-flush-at-saint-john-s-arboretum-2026-a-free-photo-book'
 REPO='github.com/bapbapbapbap/fall-flush-saint-johns-arboretum'
 
 # ---------- data ----------
@@ -83,6 +84,10 @@ for g in GROUPS:
         for o in s_['o']:
             for p in PH_OF[o]: FIG.setdefault(p,len(FIG)+1)
 def img(p): return f'{BK}/img/{p}.jpg'
+def fullres(p):
+    """where a click on photo p goes: its original file on Wikimedia Commons, else iNaturalist's largest copy"""
+    cu=CFILE.get(p)
+    return 'https://commons.wikimedia.org/wiki/Special:FilePath/'+cu.split('/File:',1)[1] if cu else f'https://inaturalist-open-data.s3.amazonaws.com/photos/{p}/original.jpg'
 _sz={}
 def size(p):
     if p not in _sz: _sz[p]=Image.open(img(p)).size
@@ -299,7 +304,7 @@ def draw_photos(bk,pl,l,ytop,oid):
     c=bk.c
     for p,x,y,w,h in pl:
         X=l+x; Y=ytop-y-h
-        c.drawImage(placed(p,w),X,Y,w,h)
+        c.drawImage(placed(p,w),X,Y,w,h); c.linkURL(fullres(p),(X,Y,X+w,Y+h),relative=0)
         c.setFont('Fig',5.8); c.setFillColor(FAINT); c.drawString(X,Y-7.2,str(FIG[p]))
         bk.figpage.setdefault(p,bk.n); bk.placed.append((oid,p,size(p)[0]/(w/inch),w/inch,h/inch))
 
@@ -364,7 +369,7 @@ def visit_pages(bk,v,top0=None):
 
 def bleed_page(bk,v,p):
     c=bk.c
-    bk.bleedimg(f'{BK}/img/full_{p}.jpg',0.22,0.55,f'w{p}')
+    bk.bleedimg(f'{BK}/img/full_{p}.jpg',0.22,0.55,f'w{p}'); c.linkURL(fullres(p),(0,0,PW,PH),relative=0)
     bk.figpage.setdefault(p,bk.n); bk.placed.append((v.oid,p,Image.open(f'{BK}/img/full_{p}.jpg').size[1]/(PH/72),PW/72,PH/72))
     l=bk.x0+(INN if bk.recto else OUT); r=bk.x0+TW-(OUT if bk.recto else INN)
     lab=(f"DAY {v.day}   ·   " if v.multi else '')+fdate(v.oid).upper()
@@ -604,9 +609,10 @@ def build(path,pm):
      "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
      "Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.",
      "This book records what grew and how it changed; it is not a guide to identification or edibility. Many wild mushrooms are toxic, some fatally, and dangerous species can closely resemble edible ones.",
-     "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
+     "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Click any photograph for its full-resolution original. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
      f"Identifications are the photographer's. A visit marked <i>research grade</i> has had its identification confirmed by the iNaturalist community as of {asof.strftime('%B')} {asof.day}, {asof.year}; other visits carry the photographer's identification. The QR code on each visit shows its current status.",
      f"DOI: doi.org/{DOI}",
+     f'This book on iNaturalist: <a href="{JOURNAL}" color="#9c6d14">the journal post “Fall Flush at Saint John\'s Arboretum (2026), a free photo book”</a> by ieatfrogsandbugsanddirt, with a photo from every series.',
      f"Project files, scripts and source for this book: {REPO}",
      f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
      "Cover: every subject followed across more than one visit, under its name, from the lead photograph of each visit; the small numbers are days since the first visit."]
@@ -671,8 +677,11 @@ def sources(bk,pm):
             bk.text(l,t-34,'Image sources','Disp',30,INK)
             bk.para('Every photograph in this book, by figure number. All photographs by Jacob Hadjiyanis, CC BY 4.0. Each has an iNaturalist photo page and, where a full-resolution original exists, a Wikimedia Commons file page.',l,t-48,(r-l)*0.8,ParagraphStyle('i',fontName='Body',fontSize=8.6,leading=12.4,textColor=DIM))
             y=t-96
-            for lab,u in [('All observations on iNaturalist','https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any'),('All time series on Wikimedia Commons',SERIES_ROOT),('Project repository (GitHub)','https://'+REPO),('This book (DOI)','https://doi.org/'+DOI)]+([(LAYOUT['standing']['project']+' (iNaturalist)',LAYOUT['standing']['url'])] if 'standing' in LAYOUT else []):
-                bk.text(l,y,lab,'FigS',7.6,INK); c.setFont('Fig',7.2); c.setFillColor(GOLD); c.drawString(l+1.9*inch,y,u.replace('https://','')); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=11.5
+            for lab,u in [('All observations on iNaturalist','https://www.inaturalist.org/observations?user_id=ieatfrogsandbugsanddirt&verifiable=any'),('All time series on Wikimedia Commons',SERIES_ROOT),('Project repository (GitHub)','https://'+REPO),('This book (DOI)','https://doi.org/'+DOI),('This book on iNaturalist (journal)',JOURNAL)]+([(LAYOUT['standing']['project']+' (iNaturalist)',LAYOUT['standing']['url'])] if 'standing' in LAYOUT else []):
+                bk.text(l,y,lab,'FigS',7.6,INK); ut=u.replace('https://',''); fs=7.2
+                if c.stringWidth(lab,'FigS',7.6)>1.85*inch: y-=10   # a long label puts its link on the next line
+                while c.stringWidth(ut,'Fig',fs)>r-l-1.9*inch and fs>5.4: fs-=0.1
+                c.setFont('Fig',fs); c.setFillColor(GOLD); c.drawString(l+1.9*inch,y,ut); c.linkURL(u,(l,y-2,r,y+8),relative=0); y-=11.5
             return l,r,b,y-16
         return l,r,b,t
     l,r,b,y=page(True)
