@@ -11,7 +11,7 @@ s_js = re.sub(r'([{,]\s*)(\w+):', r'\1"\2":', s_js)
 ids = [o for s in json.loads(s_js) for o in s['o']]
 
 url = ('https://api.inaturalist.org/v1/observations?per_page=200&id=' + ','.join(map(str, ids)))
-req = urllib.request.Request(url, headers={'User-Agent': 'Minnesota-2026-fall-mushroom-flush book build'})
+req = urllib.request.Request(url, headers={'User-Agent': 'fall-flush-saint-johns-arboretum book build'})
 res = json.load(urllib.request.urlopen(req, timeout=60))['results']
 rg = sorted(o['id'] for o in res if o['quality_grade'] == 'research')
 missing = set(ids) - {o['id'] for o in res}

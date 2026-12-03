@@ -1,9 +1,9 @@
-"""Print and screen PDFs, book v4: one visit at a time, the lead photo large, time drawn to scale.
+"""Print and screen PDFs, book v5: one visit at a time, the lead photo large, time drawn to scale.
 Photos from ../photo-picks.csv, text from stories.json, blips.json and the iNaturalist notes,
 layout choices from layout.json. Run after prep.py:
   python3 build.py out.pdf print     (8.5x11 with bleed)
   python3 build.py out.pdf screen    (8.5x11, no bleed)
-BOOK_WORK: work folder prep.py filled (img/). PORTFOLIO: folder with index.html, notes.md, commons-upload/*.csv.
+BOOK_WORK: work folder prep.py filled (img/). PORTFOLIO: folder with index.html, commons-upload/*.csv (notes.md comes from this repository).
 PPI (default 330) sets the resolution photos are resampled to."""
 import json,re,os,csv,math,sys
 from reportlab.pdfgen import canvas
@@ -39,7 +39,7 @@ G=0.085*inch        # gap between photos, across
 VG=0.17*inch        # gap between rows, down (room for the figure number)
 PPI=int(os.environ.get("PPI","330"))
 TITLE="Fall Flush at Saint John's Arboretum (2026)"
-VERSION='Version 4, December 2026.'
+VERSION='Version 5, December 2026.'
 DOI='10.5281/zenodo.24735471'   # concept DOI: always resolves to the newest version
 REPO='github.com/bapbapbapbap/fall-flush-saint-johns-arboretum'
 
@@ -96,11 +96,13 @@ def placed(p,w_pt):
         im=Image.open(img(p)); icc=im.info.get('icc_profile')
         im.resize((want,round(H0*want/W0)),Image.LANCZOS).save(out,quality=90,icc_profile=icc)
     return out
-def sq(p,px=700):
-    out=f'{BK}/img/sq_{p}.jpg'
+def thumb(p,w_pt,h_pt):
+    """the photo cropped from its centre to w x h, at print resolution"""
+    pw=int(math.ceil(w_pt/72*PPI/20)*20); ph=round(pw*h_pt/w_pt); out=f'{BK}/img/th_{p}_{pw}x{ph}.jpg'
     if not os.path.exists(out):
-        im=Image.open(img(p)); w,h=im.size; m=min(w,h)
-        im.crop(((w-m)//2,(h-m)//2,(w-m)//2+m,(h-m)//2+m)).resize((px,px),Image.LANCZOS).save(out,quality=90)
+        im=Image.open(img(p)); W0,H0=im.size; a=w_pt/h_pt
+        cw,ch=(W0,W0/a) if W0/H0<a else (H0*a,H0)
+        im.crop((round((W0-cw)/2),round((H0-ch)/2),round((W0+cw)/2),round((H0+ch)/2))).resize((pw,ph),Image.LANCZOS).save(out,quality=90)
     return out
 def dt(oid): return O[oid][0]
 def d_of(oid): y,m,dd=map(int,dt(oid)[:10].split('-')); return date(y,m,dd)
@@ -158,94 +160,101 @@ class Book:
         s.c.linkURL(url,(x,y,x+size,y+size),relative=0)
 
 # ---------- photo arrangement ----------
-def jrows(asp,W,T,hmax):
-    n=len(asp); INF=float('inf'); best=[(0,[])]+[(INF,None)]*n
-    for i in range(n):
-        if best[i][0]==INF: continue
-        for j in range(i+1,min(n,i+4)+1):
-            seg=list(range(i,j)); h=(W-G*(len(seg)-1))/sum(asp[k] for k in seg)
-            cap=min(hmax,T*1.5); hh=min(h,cap)
-            cost=((hh-T)/T)**2*len(seg)+(0 if h<=cap else (0.8 if j==n else 40))
-            if best[i][0]+cost<best[j][0]: best[j]=(best[i][0]+cost,best[i][1]+[(seg,hh)])
-    return best[n][1]
+def comps(n,maxrow=4):
+    """every way to cut n photos, in order, into rows of at most maxrow"""
+    if n==0: yield []; return
+    for k in range(1,min(n,maxrow)+1):
+        for rest in comps(n-k,maxrow): yield [k]+rest
 
-def rows_place(asp,idx,rows,W,y0):
-    """rows of (seg,h) -> placements, each row centred; returns (list,height)"""
-    out=[]; y=y0
-    for seg,h in rows:
-        wu=sum(asp[k] for k in seg)*h+G*(len(seg)-1); x=(W-wu)/2
+def lay_rows(asp,idx,cut,W,y=0):
+    """rows of photos, each row justified to width W; returns placements, bottom y"""
+    out=[]; i=0
+    for m in cut:
+        seg=list(range(i,i+m)); h=(W-G*(m-1))/sum(asp[k] for k in seg); x=0
         for k in seg: out.append((idx[k],x,y,asp[k]*h,h)); x+=asp[k]*h+G
-        y+=h+VG
+        y+=h+VG; i+=m
     return out,y-VG
 
-def candidates(asp,idx,W,H,hero=True):
-    """ways to arrange photos idx (aspects asp) in a W x H block. each: list of (photo,x,y,w,h), y down from top"""
-    C=[]; n=len(asp)
-    if hero:
-        a0=asp[0]; rest=asp[1:]; ri=idx[1:]
-        if n==1: C.append([(idx[0],0,0,min(W,a0*H),min(W,a0*H)/a0)])
-        # hero alone on top, the rest in rows beneath
-        for T in [1.7,2.0,2.4,2.9,3.5]:
-            hh=min(W/a0,H)
-            if n==1: break
-            rr=jrows(rest,W,T*inch,H); pl,rh=rows_place(rest,ri,rr,W,0)
-            C.append([(idx[0],(W-a0*hh)/2,0,a0*hh,hh)]+[(p,x,y+hh+VG,w,h) for p,x,y,w,h in pl])
-        # hero on the left, the rest stacked beside it (or in a 2-wide grid)
-        if 1<=len(rest)<=4:
-            for cols in ([1,2] if len(rest)>=3 else [1]):
-                colgroups=[list(range(i,len(rest),cols)) for i in range(cols)] if cols>1 else [list(range(len(rest)))]
-                # solve hero width wh so hero height == column height (one column of rows of 'cols' photos)
-                rowsets=[list(range(i,min(i+cols,len(rest)))) for i in range(0,len(rest),cols)]
-                def colh(wc):
-                    return sum((wc-G*(len(rs)-1))/sum(rest[k] for k in rs) for rs in rowsets)+VG*(len(rowsets)-1)
-                lo,hi=0.2*W,0.85*W
-                for _ in range(50):
-                    wh=(lo+hi)/2; wc=W-wh-G
-                    if wh/a0>colh(wc): hi=wh
-                    else: lo=wh
-                wc=W-wh-G; hh=wh/a0
-                pl=[(idx[0],0,0,wh,hh)]; y=0
-                for rs in rowsets:
-                    rhh=(wc-G*(len(rs)-1))/sum(rest[k] for k in rs); x=wh+G
-                    for k in rs: pl.append((ri[k],x,y,rest[k]*rhh,rhh)); x+=rest[k]*rhh+G
-                    y+=rhh+VG
-                C.append(pl)
-        # hero large, the rest in a narrower column beside it, bottoms aligned
-        if 1<=len(rest)<=3:
-            for fr in (0.27,0.32,0.38,0.45):
+def lay_side(a0,i0,asp,idx,cut,W):
+    """the lead photo on the left, photos asp in rows (cut) beside it, both columns the same height"""
+    A=sum(1/sum(asp[k] for k in range(sum(cut[:r]),sum(cut[:r+1]))) for r in range(len(cut)))
+    Bc=-G*sum((m-1)/sum(asp[k] for k in range(sum(cut[:r]),sum(cut[:r+1]))) for r,m in enumerate(cut))+VG*(len(cut)-1)
+    wc=(W-G-a0*Bc)/(1+a0*A); wh=W-G-wc
+    if wc<0.17*W or wh<0.3*W: return None
+    hh=wh/a0; pl=[(i0,0,0,wh,hh)]
+    sub,_=lay_rows(asp,idx,cut,wc); pl+=[(p,x+wh+G,y,w,h) for p,x,y,w,h in sub]
+    return pl,hh
+
+def shapes(asp,idx,hero):
+    """layout recipes: each is a function of the block width returning (placements, height)"""
+    n=len(asp); R=[]
+    if not hero or n==1:
+        for cut in comps(n): R.append(lambda W,cut=cut: lay_rows(asp,idx,cut,W))
+        return R
+    a0=asp[0]; rest=asp[1:]; ri=idx[1:]
+    for cut in comps(n):                                   # rows, the lead photo first
+        R.append(lambda W,cut=cut: lay_rows(asp,idx,cut,W))
+    for k in range(1,min(len(rest),5)+1):                  # lead photo with k photos beside it, the rest in rows below
+        for cs in comps(k,2):
+            for cb in comps(len(rest)-k):
+                def f(W,k=k,cs=cs,cb=cb):
+                    t=lay_side(a0,idx[0],rest[:k],ri[:k],cs,W)
+                    if t is None: return None
+                    pl,hh=t
+                    if not cb: return pl,hh
+                    sub,yb=lay_rows(rest[k:],ri[k:],cb,W,hh+VG); return pl+sub,yb
+                R.append(f)
+    for cut in comps(len(rest)):                           # lead photo full width, the rest in narrower rows centred under it
+        for fr in (0.5,0.6,0.7,0.8):
+            def f(W,cut=cut,fr=fr):
+                hh=W/a0; sub,yb=lay_rows(rest,ri,cut,W*fr,hh+VG); dx=W*(1-fr)/2
+                return [(idx[0],0,0,W,hh)]+[(p,x+dx,y,w,h) for p,x,y,w,h in sub],yb
+            R.append(f)
+    if len(rest)<=3:                                       # lead photo large, the rest in a narrower column, bottoms aligned
+        for fr in (0.24,0.28,0.33,0.38,0.44):
+            def f(W,fr=fr):
                 wc=W*fr; wh=W-wc-G; hh=wh/a0
-                hs=[wc/rest[k] for k in range(len(rest))]; ch=sum(hs)+VG*(len(rest)-1)
-                if ch>hh: continue
+                hs=[wc/a for a in rest]; ch=sum(hs)+VG*(len(rest)-1)
+                if ch>hh: return None
                 pl=[(idx[0],0,0,wh,hh)]; y=hh-ch
-                for k in range(len(rest)): pl.append((ri[k],wh+G,y,wc,hs[k])); y+=hs[k]+VG
-                C.append(pl)
-    else:
-        for T in [1.8,2.1,2.5,3.0,3.6,4.4,5.4,7]:
-            rr=jrows(asp,W,T*inch,H); pl,_=rows_place(asp,idx,rr,W,0); C.append(pl)
-    out=[]
-    for pl in C:
-        bw=max(x+w for _,x,_,w,_ in pl); bh=max(y+h for _,_,y,_,h in pl)
-        s=min(1,H/bh,W/bw); pl=[(p,x*s,y*s,w*s,h*s) for p,x,y,w,h in pl]
-        bw*=s; bh*=s; dx=(W-bw)/2
-        pl=[(p,x+dx,y,w,h) for p,x,y,w,h in pl]
-        out.append((pl,bh))
-    return out
+                for k,a in enumerate(rest): pl.append((ri[k],wh+G,y,wc,hs[k])); y+=hs[k]+VG
+                return pl,hh
+            R.append(f)
+    return R
 
-def score(pl,H,W,hero=True):
-    hs=[h for *_,h in pl]; minh=min(hs)
-    if minh<(1.75 if hero else 1.6)*inch: return None
-    area=[w*h for _,_,_,w,h in pl]
-    if hero:
-        if len(pl)>1 and area[0]<max(area[1:])*1.3: return None
-        return area[0]*1.0+sum(area[1:])*0.85
-    return sum(area)+min(area)*2
+def fit(f,W,H):
+    """widest block of this recipe that fits W x H; placements centred across"""
+    r=f(W)
+    if r is None: return None
+    if r[1]>H:
+        lo,hi=0.25*W,W
+        for _ in range(28):
+            m=(lo+hi)/2; t=f(m)
+            if t is None or t[1]>H: hi=m
+            else: lo=m
+        r=f(lo)
+        if r is None or r[1]>H+0.5: return None
+    pl,bh=r; bw=max(x+w for _,x,_,w,_ in pl); dx=(W-bw)/2
+    return [(p,x+dx,y,w,h) for p,x,y,w,h in pl],bh
 
+def score(pl,hero):
+    area=[w*h for _,_,_,w,h in pl]; short=min(min(w,h) for *_,w,h in pl)
+    if short<(1.3 if hero else 1.45)*inch: return None
+    if hero and len(pl)>1 and area[0]<max(area[1:])*1.25: return None
+    bw=max(x+w for _,x,_,w,_ in pl)-min(x for _,x,*_ in pl); bh=max(y+h for _,_,y,_,h in pl)
+    hole=bw*bh-sum(area)-G*bh*1.5                         # paper inside the block that no photo covers
+    return sum(area)-HOLE*max(0,hole)+MINW*min(area)*(len(pl)-1)+(0.15*area[0] if hero else min(area))
+
+HOLE=float(os.environ.get('HOLE','0.8')); MINW=float(os.environ.get('MINW','0.4'))
 def best(asp,idx,W,H,hero=True):
     b=None
-    for pl,bh in candidates(asp,idx,W,H,hero):
-        sc=score(pl,H,W,hero)
-        if sc is not None and (b is None or sc>b[0]): b=(sc,pl,bh)
+    for f in shapes(asp,idx,hero):
+        r=fit(f,W,H)
+        if r is None: continue
+        sc=score(r[0],hero)
+        if sc is not None and (b is None or sc>b[0]): b=(sc,r[0],r[1])
     return b
+
 
 # ---------- type ----------
 ST_T=ParagraphStyle('t',fontName='Disp',fontSize=19,leading=22,textColor=INK)
@@ -276,9 +285,10 @@ class Visit:
         meta=f"{fdate(v.oid).upper()}, 2026   ·   {ftime(v.oid)}"
         if draw: bk.text(tx,y-7,meta,'FigS',7,GOLD,cs=1.0)
         y-=13
-        y-=(bk.para(esc(o[2]),tx,y,tw,ST_T) if draw else Paragraph(esc(o[2]),ST_T).wrap(tw,9999)[1])+1
-        sci=esc(o[1])+('   ·   <font name="Body" size="8.5">research grade</font>' if v.oid in RG else '')
-        y-=(bk.para(sci,tx,y,tw,ST_S) if draw else Paragraph(sci,ST_S).wrap(tw,9999)[1])
+        same=getattr(v,'merged',False) and o[2].lower()==v.story['n'].lower()   # the opener right above already names it
+        if not same: y-=(bk.para(esc(o[2]),tx,y,tw,ST_T) if draw else Paragraph(esc(o[2]),ST_T).wrap(tw,9999)[1])+1
+        sci=('' if same else esc(o[1]))+(('' if same else '   ·   ')+'<font name="Body" size="8.5">research grade</font>' if v.oid in RG else '')
+        if sci: y-=(bk.para(sci,tx,y,tw,ST_S) if draw else Paragraph(sci,ST_S).wrap(tw,9999)[1])
         nt=note_of(v.oid)
         if nt:
             y-=6; nh='<br/>'.join(esc(x) for x in nt.split('\n'))
@@ -316,15 +326,16 @@ def running(bk,story):
     l,r,b,t=bk.box()
     bk.text(l,t+0.24*inch,story['n'].upper(),'FigS',6.5,DIM,cs=1.5)
 
-def visit_pages(bk,v):
+def visit_pages(bk,v,top0=None):
     c=bk.c; l,r,b,t=bk.box(); W=r-l
+    if top0: t=top0; v.merged=True
     hh=v.header(bk,l,t,W,False); H1=t-b-hh
     n=len(v.ph); plan=None
     one=best(v.asp,v.ph,W,H1,True)
     HA=lambda b_: b_[1][0][3]*b_[1][0][4]/(inch*inch)
     if one and HA(one)>=19: plan=[one]
     else:
-        H2=t-b
+        H2=bk.box()[3]-b
         cands=[]
         for k in range(1,n):
             p1=best(v.asp[:k],v.ph[:k],W,H1,True); p2=best(v.asp[k:],v.ph[k:],W,H2,False)
@@ -332,7 +343,8 @@ def visit_pages(bk,v):
         plan=max(cands,key=lambda x:x[0])[1] if cands else [one or best(v.asp,v.ph,W,H1,False)]
     for i,pg in enumerate(plan):
         l,r,b,t=bk.box(); W=r-l
-        running(bk,v.story)
+        if i==0 and top0: t=top0
+        else: running(bk,v.story)
         if i==0:
             bk.mark(f'o:{v.oid}'); c.bookmarkPage(f'o:{v.oid}')
             v.header(bk,l,t,W,True); top=t-hh; Hh=H1
@@ -429,15 +441,17 @@ def opener(bk,story):
         y-=4; y-=bk.para(blip_html(bl),l,y,tw*0.92,ST_BLIP)+ST_BLIP.spaceAfter
     # the time map: every visit at its day, to scale, with its lead photo
     if len(obs)>1: timemap(bk,story,l,W,b+0.15*inch,y-0.3*inch)
-
+    else: return y-0.32*inch            # a single visit carries on, on this page, under its series opener
     bk.end()
 
 def timemap(bk,story,l,W,ybot,ylim):
     c=bk.c; obs=story['o']; n=len(obs); sp=span(story)
-    side=min((W-G*(n-1))/n,1.3*inch)
-    rowW=n*side+(n-1)*G; x0=l
+    # thumbnails as large as the page leaves room for: full width shared out, up to 3:4 tall
+    side=(W-G*(n-1))/n; th=min(side*4/3,(ylim-ybot)-1.42*inch)
+    if th<side*0.75: side=th/0.75
+    rowW=n*side+(n-1)*G; x0=l+(W-rowW)/2
     ythumb=ybot+0.3*inch                   # bottom of thumbnails
-    yaxis=ythumb+side+0.62*inch
+    yaxis=ythumb+th+0.62*inch
     ax0,ax1=l,l+W
     def ax(d): return ax0+(ax1-ax0)*(d/sp if sp else 0.5)
     c.setStrokeColor(INK); c.setLineWidth(0.6); c.line(ax0,yaxis,ax1,yaxis)
@@ -456,19 +470,20 @@ def timemap(bk,story,l,W,ybot,ylim):
     for k,o in enumerate(obs):
         x=x0+k*(side+G); p=PH_OF[o][0]
         c.setStrokeColor(FAINT); c.setLineWidth(0.45)
-        c.line(x+side/2,ythumb+side,x+side/2,ythumb+side+0.16*inch)
-        c.line(x+side/2,ythumb+side+0.16*inch,ax(day(story,o)),yaxis-3)
-        c.drawImage(sq(p),x,ythumb,side,side)
-        c.linkRect('',f'o:{o}',(x,ythumb,x+side,ythumb+side),relative=0)
+        c.line(x+side/2,ythumb+th,x+side/2,ythumb+th+0.16*inch)
+        c.line(x+side/2,ythumb+th+0.16*inch,ax(day(story,o)),yaxis-3)
+        c.drawImage(thumb(p,side,th),x,ythumb,side,th)
+        c.linkRect('',f'o:{o}',(x,ythumb,x+side,ythumb+th),relative=0)
         bk.text(x,ythumb-9,fdate(o).upper(),'FigS',6,GOLD,cs=0.5)
         c.setFont('Fig',6); c.setFillColor(DIM); c.drawRightString(x+side,ythumb-9,f'p. {bk.pm.get("o:"+str(o),"")}')
-        nm=O[o][2]
+        nm=subj(o)
         if nm.lower()!=story['n'].lower():
             c.setFont('Ital',6.4); t2=nm
             while c.stringWidth(t2,'Ital',6.4)>side and len(t2)>4: t2=t2[:-2]+'…'
             c.setFillColor(DIM); c.drawString(x,ythumb-17,t2)
 
 # ---------- dividers, cover ----------
+def subj(o): return LAYOUT.get('subjects',{}).get(str(o),O[o][2])
 def o_of(p): return next(k for k,v in PH_OF.items() if p in v)
 SUPPORT={406258913,406451182,407925409,413400285,404201726,413400017,403994840,410012355,406200623}
 DIVIDER={'Peak fall colors 2026':749742814,'Stinky dick':750706107}
@@ -521,10 +536,10 @@ def lapse_rows():
         for st in [x for x in S if x['g']==g]:
             names=[]
             for o in st['o']:
-                if O[o][2] not in names: names.append(O[o][2])
+                if subj(o) not in names: names.append(subj(o))
             names.sort(key=lambda n_: n_.lower()!=st['n'].lower())
             for nm in names:
-                obs=[o for o in st['o'] if O[o][2]==nm]
+                obs=[o for o in st['o'] if subj(o)==nm]
                 if len(obs)>1 and nm!='Human': rows.append((nm,obs))
     return rows
 def sqc(p,px,z=0.9):
@@ -542,20 +557,33 @@ def plate_cover(bk,ground):
     c.setFillColor(bg); c.rect(0,0,PW,PH,stroke=0,fill=1)
     x0=bk.x0; L=x0+0.7*inch; R=x0+TW-0.55*inch
     top=B+TH; rows=lapse_rows(); mx=max(len(o) for _,o in rows)
-    NC=1.12*inch; gap=0.05*inch; lab=0.17*inch
-    ytop=top-0.6*inch; ybot=B+1.55*inch
-    side=min((R-L-NC-gap*(mx-1))/mx,((ytop-ybot)-lab*len(rows))/len(rows)); pitch=side+lab
-    ns=ParagraphStyle('nm',fontName='Body',fontSize=7.8,leading=9.4,textColor=ink)
-    y=ytop
-    for nm,obs in rows:
-        first=min(obs,key=dt); yb=y-side
-        p_=Paragraph(esc(nm),ns); _,hh=p_.wrap(NC-0.12*inch,99); p_.drawOn(c,L,yb+side/2-hh/2+1)
-        for k,o in enumerate(obs):
-            x=L+NC+k*(side+gap); p=PH_OF[o][0]
-            c.drawImage(sqc(p,round(side/72*330)),x,yb,side,side)
-            c.linkRect('',f'o:{o}',(x,yb,x+side,yb+side),relative=0)
-            c.setFont('FigS',5.6); c.setFillColor(gold); c.drawString(x,yb-7.2,str((d_of(o)-d_of(first)).days))
-        y-=pitch
+    # an even grid: every thumbnail the same size, the subjects in book order reading left to right
+    # like text, each name above the thumbnail its run starts on. Column count chosen for the largest size.
+    M=0.42*inch; L=x0+M; R=x0+TW-M; W=R-L
+    g=0.05*inch; lab=0.22*inch
+    ytop=top-0.5*inch; ybot=B+1.66*inch; HA=ytop-ybot
+    cells=[(nm,o,min(obs,key=dt),k==0) for nm,obs in rows for k,o in enumerate(obs)]; N=len(cells)
+    best_=None
+    for nc in range(3,11):
+        nr=math.ceil(N/nc); side=min((W-g*(nc-1))/nc,(HA-lab*nr)/nr)
+        if best_ is None or side>best_[1]+0.01: best_=(nc,side,nr)
+    nc,side,nr=best_
+    gw=nc*side+g*(nc-1); gh=nr*(side+lab); edge=(W-gw)/2
+    y=ytop-(HA-gh)/2
+    for i,(nm,o,f0,start) in enumerate(cells):
+        col=i%nc; row=i//nc; x=L+edge+col*(side+g); yt=y-row*(side+lab)
+        if start: bk.text(x,yt-lab+5.5,nm.upper(),'FigS',6.6,ink,cs=1.3)
+        # a hairline over each series' run, carried onto the next line when it wraps
+        nxt=cells[i+1] if i+1<N else None; same_next=nxt is not None and not nxt[3] and col<nc-1
+        c.setStrokeColor(dim); c.setLineWidth(0.5); yl=yt-lab+2
+        x1=x+side+(g if same_next else 0); x0_=x+(0 if not start else c.stringWidth(nm.upper(),'FigS',6.6)+1.3*len(nm)+5)
+        if x1>x0_: c.line(x0_,yl,x1,yl)
+        yb=yt-lab-side; c.drawImage(sqc(PH_OF[o][0],round(side/72*330)),x,yb,side,side)
+        c.linkRect('',f'o:{o}',(x,yb,x+side,yb+side),relative=0)
+        d=str((d_of(o)-d_of(f0)).days); c.setFont('FigS',6.4); tw_=c.stringWidth(d,'FigS',6.4)
+        c.setFillColor(Color(0.05,0.08,0.06,0.62)); c.rect(x,yb,tw_+6,10,stroke=0,fill=1)
+        c.setFillColor(gold); c.drawString(x+3,yb+3,d)
+    L=x0+M+edge; R=x0+TW-M-edge   # title and byline on the mosaic's edges
     bk.text(L-2,B+0.9*inch,'Fall Flush','Disp',50,ink)
     bk.text(L,B+0.58*inch,"at Saint John's Arboretum, 2026",'DispI',14,dim)
     bk.text(R,B+0.9*inch,'JACOB HADJIYANIS','FigS',8.5,ink,cs=2.2,right=True)
@@ -581,7 +609,7 @@ def build(path,pm):
      f"DOI: doi.org/{DOI}",
      f"Project files, scripts and source for this book: {REPO}",
      f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
-     "Cover: every series followed across more than one visit, one row each, from the lead photograph of each visit; the small numbers are days since the first visit."]
+     "Cover: every subject followed across more than one visit, under its name, from the lead photograph of each visit; the small numbers are days since the first visit."]
     yy=b+sum(Paragraph(p,cs).wrap(W*0.72,9999)[1]+6 for p in txt)
     for p in txt: yy-=bk.para(p,l,yy,W*0.72,cs)+6
     QD=0.85*inch; bk.qr('https://doi.org/'+DOI,r-QD,b,QD,INK)
@@ -615,13 +643,13 @@ def build(path,pm):
         divider(bk,g,sts)
         for s in sts:
             c.addOutlineEntry(s['n'],'s:'+s['id'],1)
-            opener(bk,s)
-            for k,o in enumerate(s['o'],1): visit_pages(bk,Visit(s,o,k))
+            top0=opener(bk,s)
+            for k,o in enumerate(s['o'],1): visit_pages(bk,Visit(s,o,k),top0 if k==1 else None)
             if s['id'] in PLATES: plate_page(bk,s['id'])
     # about the photographs
     l,r,b,t=bk.box(); W=r-l; c.bookmarkPage('about'); c.addOutlineEntry('About the photographs','about',0); bk.mark('about')
     bk.text(l,t-34,'About the photographs','Disp',30,INK)
-    md=open(f'{P}/notes.md',encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
+    md=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','notes.md'),encoding='utf-8').read().split('## How these photos got to Wikimedia Commons')[1]
     paras=[x.strip() for x in md.split('\n\n') if x.strip() and not x.strip().startswith('Scripts')]
     y=t-76; ab=ParagraphStyle('a',fontName='Body',fontSize=9.4,leading=14,textColor=INK)
     for p in paras:
@@ -630,7 +658,7 @@ def build(path,pm):
     bk.end()
     sources(bk,pm)
     for p,pg in bk.figpage.items(): bk.newpm['fig:'+str(p)]=pg
-    if (bk.n-1)%2: bk.end(num=False)
+    if MODE=='print' and (bk.n-1)%2: bk.end(num=False)   # print needs an even count; the screen book doesn't
     c.save(); return bk
 
 def sources(bk,pm):

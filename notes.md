@@ -1,4 +1,4 @@
-# Map of Saint John's Arboretum Mycology Timeseries — Fall 2026
+# Fall Flush at Saint John's Arboretum (2026)
 
 *by Jacob Hadjiyanis*
 
@@ -74,7 +74,7 @@
 
 Every photo above is also published on [Wikimedia Commons](https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series) at full resolution under CC BY 4.0, as User:Manly unicorn 496. This is how, and what was checked along the way.
 
-**1. Finding the full-resolution originals.** iNaturalist only keeps 2048 px copies and strips their metadata, so nothing inside an iNat image points back to the phone file. Each iNat copy was matched to its phone original by comparing the pictures themselves (pixels and fine detail, at 1024 px, all four rotations), not by time stamps. A match only counted if it was in the normal range for true matches and the runner-up scored at least 1.5x worse. In testing on these photos, against slightly defocused copies and sibling frames of the same mushroom, it never picked a wrong file. Result: 205 of the 235 iNat photos matched an exact original. The rest were cropped/edited before upload or the original is gone; those were left out rather than guessed.
+**1. Finding the full-resolution originals.** iNaturalist only keeps 2048 px copies and strips their metadata, so nothing inside an iNat image points back to the phone file. Each iNat copy was matched to its phone original by comparing the pictures themselves (pixels and fine detail, at 1024 px, all four rotations), not by time stamps. A match only counted if it was in the normal range for true matches and the runner-up scored at least 1.5x worse. In testing on these photos, against slightly defocused copies and sibling frames of the same mushroom, it never picked a wrong file. Result: 205 of the 235 iNat photos matched an exact original. Eleven of those are the same picture posted to two observations, so they share one file: 194 files in all, the 194 on Commons and in `photos/`. The rest were cropped/edited before upload or the original is gone; those were left out rather than guessed.
 
 **2. Scrubbing the copies.** Each upload is a byte-for-byte copy of the photo data (no re-compression; verified pixel-identical). Kept: camera (Samsung Galaxy S24 Ultra), date and time, exposure settings, exact GPS, orientation, color profile. Removed: the phone's unique image ID (it turned out to be the same on every photo, so it identifies the phone), Samsung's private metadata, XMP, and the hidden extras Samsung appends after the photo (HDR gain-map image and trailer).
 
