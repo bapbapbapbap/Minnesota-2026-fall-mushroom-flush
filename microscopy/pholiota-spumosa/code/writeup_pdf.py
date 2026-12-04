@@ -123,9 +123,10 @@ def main():
                 f"data and code: {REPO.replace('https://', '')}", by), Spacer(1, 10)]
 
     res = Table([[P(f"<b>Result.</b> Spores {notation}, mean <b>{f(sL['mean'])} × {f(sW['mean'])} µm</b>, "
-                    f"Q = {f(sQ['p5'])}–{f(sQ['p95'])}, Qm = <b>{f(sQ['mean'])}</b>, n = {s['n']}; "
-                    f"spore print, water mount, 100× oil. This falls within the published range for <i>P. spumosa</i> "
-                    f"and, with the field characters, supports identification at species rather than genus.", box)]], colWidths=[6.9 * inch])
+                    f"Q = {f(sQ['p5'])}–{f(sQ['p95'])}, Qm = <b>{f(sQ['mean'])}</b>, n = {s['n']}; spore print, water mount, "
+                    f"100× oil; within the range Smith & Hesler (1968) give for <i>P. spumosa</i>. A first record for Stearns "
+                    f"County (GBIF holds none) and the only Minnesota iNaturalist observation of the species with measured "
+                    f"spores (3 December 2026).", box)]], colWidths=[6.9 * inch])
     res.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), HexColor('#f1ede4')), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                              ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 8),
                              ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
@@ -135,17 +136,11 @@ def main():
     # GBIF: api.gbif.org/v1/occurrence/search?taxonKey=9109424&country=US&stateProvince=Minnesota (7 preserved specimens:
     # MIN 725535, 725539, 725546 and MICH 238347, Crow Wing Co., 1961-1968; TENN-F-054630, Beltrami Co., 1995;
     # MIN 956472, Carlton Co., 2013; NYSM NYSd9253, no locality).
-    story += [P("Why measure these spores", h2),
-              P("<i>Pholiota</i> species are hard to tell apart from photographs; microscopic characters, spore size first, "
-                "are what carry an identification past genus. As of 3 December 2026, 28 iNaturalist observations from Minnesota "
-                "are identified as <i>P. spumosa</i>. None is research grade, and this one is the only one whose description, "
-                "comments or fields mention spores or microscopy. The species is known from the state through herbarium "
-                "specimens: GBIF lists seven, collected 1961–2013 in Crow Wing, Beltrami and Carlton counties, none from "
-                "Stearns County."),
-              P(f"This write-up adds a measured, photographed and vouchered collection from Stearns County: {s['n']} spores, an "
-                f"uncertainty stated source by source, and the photographs and code to check every number. The method needs "
-                f"only a teaching microscope, a phone and the eyepiece's field number, so the other Minnesota observations can "
-                f"be measured the same way.")]
+    story += [P("Records in Minnesota", h2),
+              P("GBIF lists seven herbarium specimens of <i>P. spumosa</i> from Minnesota, collected 1961–2013 in Crow Wing, "
+                "Beltrami and Carlton counties; none is from Stearns County. On iNaturalist, 28 Minnesota observations are "
+                "identified as <i>P. spumosa</i>; none is research grade, and this is the only one whose description, comments "
+                "or fields mention spores or microscopy. Both checked 3 December 2026.")]
 
     story += [P("1. Specimen", h2),
               P(f"A cluster in wood-chip mulch under a young cultivated Freeman maple (<i>Acer</i> × <i>freemanii</i>), "
