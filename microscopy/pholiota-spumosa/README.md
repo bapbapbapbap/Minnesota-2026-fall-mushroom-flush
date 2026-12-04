@@ -3,7 +3,9 @@
 Field-stop-calibrated phone micrography of the slender pholiota collection in
 *Fall Flush at Saint John's Arboretum (2026)*. By Jacob Hadjiyanis, assisted by Claude. CC BY 4.0.
 
-**Result (n = 111, 100× oil, water mount, 200 MP camera original):** spores (6.0–)6.2–7.7(–7.9) × (3.8–)3.8–4.4(–4.7) µm,
+**Write-up:** [`writeup/Pholiota-spumosa-spores.pdf`](writeup/Pholiota-spumosa-spores.pdf) gives the result, method and math, figures, uncertainty, identification, and how the spores fall. Built by `code/writeup_figures.py` and `code/writeup_pdf.py` from the data below.
+
+**Result (n = 111, 100× oil, water mount, 200 MP camera original):** spores (6.04–)6.2–7.7(–7.90) × (3.76–)3.8–4.4(–4.65) µm,
 mean **6.90 × 4.10 µm**, Q 1.54–1.87, mean Q **1.68**. The range is the 5th–95th percentile, with the extremes in brackets.
 The 95% CI of the mean is 6.82–6.98 µm (length) and 4.06–4.13 µm (width).
 This supersedes the n = 114 run on the chat copy of the same frame (6.88 × 4.13 µm); see [200 MP rerun](#200-mp-rerun-camera-original).
@@ -124,6 +126,7 @@ Reproduce:
         --ring-guess 6322.9 7643.5 4168.5 4721.9 --outdir ../100x-water-200mp \
         --match-old ../100x-water/data/candidates.csv --old-scale 1 --keep 1 11 12 13 23 24 25 28 41 97 111 117
     python3 plot_lw.py 100x-water-200mp
+    python3 writeup_figures.py && python3 writeup_pdf.py   # the write-up
 
 ## Pilot: 40× dry mount (3 Dec 2026, morning)
 
