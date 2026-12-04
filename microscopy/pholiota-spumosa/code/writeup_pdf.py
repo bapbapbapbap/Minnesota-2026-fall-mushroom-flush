@@ -28,6 +28,7 @@ FONTS = os.path.join(ROOT, "..", "..", "book", "build", "fonts")
 OUT = os.path.join(ROOT, "writeup", "Pholiota-spumosa-spores.pdf")
 
 BOOK_DOI = "10.5281/zenodo.24735471"
+DOI = "10.5281/zenodo.24811124"   # this paper (reserved on Zenodo, 3 Dec 2026)
 REPO = "https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/tree/main/microscopy/pholiota-spumosa"
 OBS, OBS2 = 412858244, 413245827
 COMMONS_100 = ("https://commons.wikimedia.org/wiki/File:Pholiota_spumosa_spores%2C_100x_oil%2C_Collegeville_MN%2C_"
@@ -118,7 +119,8 @@ def main():
 
     story = []
     story += [P("Spore size of <i>Pholiota spumosa</i> from Saint John's Arboretum, Minnesota", h1),
-              P("Jacob Hadjiyanis, assisted by Claude · December 2026 · CC BY 4.0", by),
+              P(f"Jacob Hadjiyanis, assisted by Claude · December 2026 · CC BY 4.0 · "
+                f"<a href='https://doi.org/{DOI}' color='#9c6d14'>doi:{DOI}</a>", by),
               P(f"Supplement to <i>Fall Flush at Saint John's Arboretum (2026)</i>, doi:{BOOK_DOI} · "
                 f"data and code: {REPO.replace('https://', '')}", by), Spacer(1, 10)]
 
@@ -301,13 +303,13 @@ def main():
     def page(c, doc):
         c.saveState()
         c.setFont("Fig", 7.5); c.setFillColor(DIM)
-        c.drawString(0.8 * inch, 0.5 * inch, "Pholiota spumosa spores · Saint John's Arboretum · 2026")
+        c.drawString(0.8 * inch, 0.5 * inch, f"Pholiota spumosa spores · Saint John's Arboretum · 2026 · doi:{DOI}")
         c.drawRightString(letter[0] - 0.8 * inch, 0.5 * inch, str(doc.page))
         c.restoreState()
 
     doc = BaseDocTemplate(OUT, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.75 * inch,
                           bottomMargin=0.8 * inch, title="Spore size of Pholiota spumosa from Saint John's Arboretum, Minnesota",
-                          author="Jacob Hadjiyanis, assisted by Claude", subject="Spore measurements", creator="writeup_pdf.py")
+                          author="Jacob Hadjiyanis, assisted by Claude", subject=f"Spore measurements · doi:{DOI}", creator="writeup_pdf.py")
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")
     doc.addPageTemplates([PageTemplate(id="p", frames=[frame], onPage=page)])
     doc.build(story)

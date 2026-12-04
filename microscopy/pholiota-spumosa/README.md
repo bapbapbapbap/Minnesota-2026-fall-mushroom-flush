@@ -3,7 +3,7 @@
 Field-stop-calibrated phone micrography of the slender pholiota collection in
 *Fall Flush at Saint John's Arboretum (2026)*. By Jacob Hadjiyanis, assisted by Claude. CC BY 4.0.
 
-**Write-up:** [`writeup/Pholiota-spumosa-spores.pdf`](writeup/Pholiota-spumosa-spores.pdf) gives the result, method and math, figures, uncertainty, identification, and how the spores fall. Built by `code/writeup_figures.py` and `code/writeup_pdf.py` from the data below.
+**Write-up:** [`writeup/Pholiota-spumosa-spores.pdf`](writeup/Pholiota-spumosa-spores.pdf) (doi:[10.5281/zenodo.24811124](https://doi.org/10.5281/zenodo.24811124)) gives the result, method and math, figures, uncertainty, identification, and how the spores fall. Built by `code/writeup_figures.py` and `code/writeup_pdf.py` from the data below.
 
 **Result (n = 111, 100× oil, water mount, 200 MP camera original):** spores (6.04–)6.2–7.7(–7.90) × (3.76–)3.8–4.4(–4.65) µm,
 mean **6.90 × 4.10 µm**, Q 1.54–1.87, mean Q **1.68**. The range is the 5th–95th percentile, with the extremes in brackets.
