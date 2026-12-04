@@ -1,0 +1,280 @@
+{
+ "_comment": "The microscopy section, five pages after the slender pholiota series. *word* is italics. Every number carries its source, set like the series-opener notes; every source is listed with its link at the back. {page_min} {mag} {n} {L} {W} {print_page} are filled in by build.py. Set record.gbif_live to true once observation 412858244 is research grade and in GBIF.",
+ "after": "slender-pholiota",
+ "paper": "https://doi.org/10.5281/zenodo.24811124",
+ "frames": {
+  "40x": 771072931,
+  "100x": 771080548
+ },
+ "print_photo": 759755415,
+ "gills_photo": 759755205,
+ "print": {
+  "label": "SLENDER PHOLIOTA   ·   THE PRINT",
+  "title": "Brown dust",
+  "paras": [
+   {
+    "text": "Three of the caps went gills-down on paper, half white and half black, so a print of any colour would show. Left alone, each one drew a ring of brown dust on the paper, a copy of its own gills.",
+    "sources": []
+   },
+   {
+    "text": "Nothing touched the paper but the dust. No hand put it there and no wind carried it. Every grain left the mushroom on its own and came to rest in its place.",
+    "sources": []
+   }
+  ],
+  "kicker": "Every grain was thrown.",
+  "gills_caption": "The gills from underneath, Nov 4. Both faces of every blade are lined with spores."
+ },
+ "throw": {
+  "label": "SLENDER PHOLIOTA   ·   THE THROW",
+  "title": "Thrown",
+  "intro": [
+   {
+    "text": "In 1904 Reginald Buller came to Winnipeg as the university's first professor of botany. Watching living gills through his microscope, he saw a drop of water swell at the base of a spore a few seconds before the spore vanished. What happened in between was too fast for any eye. A century later, in 2005, a camera running at 100,000 frames a second caught it.",
+    "sources": [
+     [
+      "University of Manitoba Archives, \"A.H. Reginald Buller fonds\"",
+      "https://umanitoba.ca/libraries/archives-special-collections/ah-reginald-buller-fonds"
+     ],
+     [
+      "Stolze-Rybczynski et al., \"Adaptation of the spore discharge mechanism in the Basidiomycota\"",
+      "https://doi.org/10.1371/journal.pone.0004163"
+     ],
+     [
+      "Pringle et al., \"The captured launch of a ballistospore\"",
+      "https://doi.org/10.3852/mycologia.97.4.866"
+     ]
+    ]
+   }
+  ],
+  "panels": [
+   "A spore sits on the tip of a horn on a cell of the gill.",
+   "Sugar seeps out at its base and draws water from the damp air into a drop. A thin film of water lies along the spore's side.",
+   "The drop swells until it touches the film.",
+   "The film pulls the drop onto the spore, and the spore goes with it."
+  ],
+  "paras": [
+   {
+    "text": "What throws it is surface tension, the pull that holds a drop of water round. At our size it is too weak to notice. At a spore's size it is strong enough to throw. The push is over in less than four millionths of a second; the spore leaves at about a metre a second, accelerating more than ten thousand times harder than gravity pulls.",
+    "sources": [
+     [
+      "Noblin, Yang & Dumais, \"Surface tension propulsion of fungal spores\"",
+      "https://doi.org/10.1242/jeb.029975"
+     ],
+     [
+      "Pringle et al., \"The captured launch of a ballistospore\"",
+      "https://doi.org/10.3852/mycologia.97.4.866"
+     ]
+    ]
+   }
+  ],
+  "kicker": {
+   "text": "No animal, plant or bacterium is known to move anything this way.",
+   "sources": [
+    [
+     "Pringle et al., \"The captured launch of a ballistospore\"",
+     "https://doi.org/10.3852/mycologia.97.4.866"
+    ]
+   ]
+  }
+ },
+ "fall": {
+  "label": "SLENDER PHOLIOTA   ·   THE FALL",
+  "title": "Then let go",
+  "caption": "The cap on the paper, cut across its gills. Not to scale.",
+  "paras": [
+   {
+    "text": "Within a few thousandths of a second the air stops it, about a tenth of a millimetre out: the width of a hair: far enough to clear the gill it came from, short of the next, so every spore ends up in a gap. After that the spore does nothing at all. It hangs in the gap between two gills and begins to sink, straight down, far too slowly to see. In still air a spore this size would take {page_min} minutes to fall the height of this page.",
+    "sources": [
+     [
+      "Iapichino et al., \"A precise relationship among Buller's drop, ballistospore and gill morphology enables maximal packing of spores within gilled mushrooms\"",
+      "https://arxiv.org/abs/1904.08127"
+     ],
+     [
+      "Stolze-Rybczynski et al., \"Adaptation of the spore discharge mechanism in the Basidiomycota\"",
+      "https://doi.org/10.1371/journal.pone.0004163"
+     ],
+     [
+      "Wolfram, \"Human hair: a unique physicochemical composite\"",
+      "https://doi.org/10.1067/mjd.2003.276"
+     ],
+     [
+      "Wikipedia, *Stokes' law*",
+      "https://en.wikipedia.org/wiki/Stokes%27_law"
+     ],
+     [
+      "Hadjiyanis, \"Spore size of *Pholiota spumosa* from Saint John's Arboretum, Minnesota\"",
+      "https://doi.org/10.5281/zenodo.24811124"
+     ],
+     [
+      "Fischer et al., \"How far and how fast can mushroom spores fly?\"",
+      "https://doi.org/10.1016/j.funbio.2010.06.002"
+     ]
+    ]
+   },
+   {
+    "text": "That is how the print on page {print_page} was drawn. Each spore falls down the gap it was thrown into and lands under it, and the dust piles up in stripes between the gills. A spore print is a drawing of the gills, made by their own spores.",
+    "sources": []
+   },
+   {
+    "text": "Outdoors, the fall ends under the cap in moving air. One gilled mushroom can let go of thirty thousand spores a second. Most come down close: in a model of six forest species, 95 in every 100 landed within 58 cm of the cap. The rest go where the air takes them, millions of tons of fungal spores a year, and high up a spore can be the seed a raindrop forms on.",
+    "sources": [
+     [
+      "Hassett, Fischer & Money, \"Mushrooms as rainmakers: how spores act as nuclei for raindrops\"",
+      "https://doi.org/10.1371/journal.pone.0140407"
+     ],
+     [
+      "Galante, Horton & Swaney, \"95% of basidiospores fall within 1 m of the cap\"",
+      "https://doi.org/10.3852/10-388"
+     ]
+    ]
+   }
+  ]
+ },
+ "scope": {
+  "label": "SLENDER PHOLIOTA   ·   UNDER THE MICROSCOPE",
+  "title": "A fifth of a millimetre",
+  "notes": [
+   {
+    "text": "The small circle, at 40×, is the print itself: a brown speck you can barely see, under a fifth of a millimetre across, too small for the phone's own lens to show. Through the microscope it is a heap of spores, lying where they fell. The large circle is everything the microscope shows at 100×: a fifth of a millimetre across, about as wide as three hairs side by side.",
+    "sources": [
+     [
+      "GitHub, \"fall-flush-saint-johns-arboretum/microscopy\"",
+      "https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/tree/main/microscopy/pholiota-spumosa"
+     ],
+     [
+      "Wolfram, \"Human hair: a unique physicochemical composite\"",
+      "https://doi.org/10.1067/mjd.2003.276"
+     ]
+    ]
+   },
+   {
+    "text": "The spore beside this text is printed about {mag} times life size. It is one of {n} measured from this print. They average {L} by {W} thousandths of a millimetre, a little smaller than a human red blood cell, and the length of every one falls within the 5.5 to 8 thousandths the species' monograph gives for American collections.",
+    "sources": [
+     [
+      "Hadjiyanis, \"Spore size of *Pholiota spumosa* from Saint John's Arboretum, Minnesota\"",
+      "https://doi.org/10.5281/zenodo.24811124"
+     ],
+     [
+      "BioNumbers, \"Diameter of human red blood cell\"",
+      "https://bionumbers.hms.harvard.edu/bionumber.aspx?id=108239"
+     ],
+     [
+      "Smith & Hesler, *The North American Species of Pholiota*: *Pholiota spumosa*",
+      "https://www.mykoweb.com/Pholiota/species/Pholiota_spumosa.html"
+     ]
+    ]
+   },
+   {
+    "text": "Both were taken by hand, through the eyepiece, on the same phone as every other photograph in this book.",
+    "sources": []
+   }
+  ]
+ },
+ "record": {
+  "label": "SLENDER PHOLIOTA   ·   ON THE RECORD",
+  "title": "Seven before this one",
+  "gbif_live": false,
+  "paras": [
+   {
+    "text": "There is one place meant to hold every record of where anything has been found alive. It is GBIF, the Global Biodiversity Information Facility, an open database funded by the world's governments. The night this page was made, it held 3.9 billion records, from herbarium sheets a century old to photographs taken this year.",
+    "sources": [
+     [
+      "GBIF, \"What is GBIF?\"",
+      "https://www.gbif.org/what-is-gbif"
+     ],
+     [
+      "GBIF, \"Occurrence search\"",
+      "https://www.gbif.org/occurrence/search"
+     ]
+    ]
+   },
+   {
+    "text": "175 million of them came from iNaturalist. When other people agree with the name on an observation, it becomes research grade and goes to GBIF, to sit beside the museum specimens, free for anyone to map, count and cite. That is how iNaturalist works as citizen science: iNaturalist records are used in thousands of published studies.",
+    "sources": [
+     [
+      "GBIF, \"iNaturalist Research-grade Observations\"",
+      "https://www.gbif.org/dataset/50c9509d-22c7-4a22-a47d-8c48425ef4a7"
+     ],
+     [
+      "iNaturalist Help, \"How are iNaturalist data used for research?\"",
+      "https://help.inaturalist.org/en/support/solutions/articles/151000170341-how-are-inaturalist-data-used-for-research-"
+     ]
+    ]
+   },
+   {
+    "text": "GBIF has seven slender pholiota from Minnesota, every one a dried specimen in a herbarium, the oldest collected in 1961. One has no place or date at all. Not one of the seven comes with a measurement of its spores.",
+    "sources": [
+     [
+      "GBIF, *Pholiota spumosa* in Minnesota",
+      "https://www.gbif.org/occurrence/search?taxon_key=9109424&country=US&state_province=Minnesota"
+     ]
+    ]
+   }
+  ],
+  "reveal": {
+   "text": "This one comes with 111. Its photographs, its print and the size of every spore are published openly. When one more person on iNaturalist agrees with its name, it goes to GBIF too: the first slender pholiota from Minnesota to arrive with its spores measured.",
+   "sources": [
+    [
+     "Hadjiyanis, \"Spore size of *Pholiota spumosa* from Saint John's Arboretum, Minnesota\"",
+     "https://doi.org/10.5281/zenodo.24811124"
+    ],
+    [
+     "iNaturalist, observation 412858244",
+     "https://www.inaturalist.org/observations/412858244"
+    ]
+   ]
+  },
+  "reveal_live": {
+   "text": "This one comes with 111. Its photographs, its print and the size of every spore are published openly, and it is in GBIF now: the eighth slender pholiota from Minnesota, and the first with its spores measured.",
+   "sources": [
+    [
+     "Hadjiyanis, \"Spore size of *Pholiota spumosa* from Saint John's Arboretum, Minnesota\"",
+     "https://doi.org/10.5281/zenodo.24811124"
+    ],
+    [
+     "iNaturalist, observation 412858244",
+     "https://www.inaturalist.org/observations/412858244"
+    ],
+    [
+     "GBIF, *Pholiota spumosa* in Minnesota",
+     "https://www.gbif.org/occurrence/search?taxon_key=9109424&country=US&state_province=Minnesota"
+    ]
+   ]
+  },
+  "map_caption": "Slender pholiota from Minnesota in GBIF, by where they were collected; a seventh, filed under the old name *Flammula spumosa*, has no place. Gold: this collection.",
+  "points": [
+   [
+    "Pelican Lake, Crow Wing Co.",
+    "1961–68, four specimens",
+    46.551903,
+    -94.172468,
+    "Crow Wing",
+    "l"
+   ],
+   [
+    "Bemidji, Beltrami Co.",
+    "1995",
+    47.473611,
+    -94.880278,
+    "Beltrami",
+    "r"
+   ],
+   [
+    "Cloquet, Carlton Co.",
+    "2013",
+    46.67908,
+    -92.51884,
+    "Carlton",
+    "r"
+   ]
+  ],
+  "here": [
+   "Saint John's, Stearns Co.",
+   "2026, this collection",
+   45.5793,
+   -94.3949,
+   "Stearns",
+   "r"
+  ]
+ }
+}

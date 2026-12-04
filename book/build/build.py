@@ -19,7 +19,7 @@ from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing, STATE_DEFAULTS
 STATE_DEFAULTS['fontName']='Body'   # QR drawings would otherwise reference an unembedded Times-Roman
 from reportlab.graphics import renderPDF
-from PIL import Image
+from PIL import Image, ImageOps, ImageDraw
 from datetime import date
 
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -602,6 +602,330 @@ def plate_cover(bk,ground):
     bk.text(R,B+0.72*inch,'ASSISTED BY CLAUDE','Fig',6.8,dim,cs=1.8,right=True)
     return rows
 
+# ---------- the microscopy section: the print, the throw, the fall, the spores, the record ----------
+MICRO=json.load(open(f'{HERE}/micro.json',encoding='utf-8'))
+MDIR=os.path.join(HERE,'..','..','microscopy','pholiota-spumosa')
+MF40,MF100=MICRO['frames']['40x'],MICRO['frames']['100x']
+for _p in (MF40,MF100): FIG.setdefault(_p,len(FIG)+1)   # after the book's own figures, so their numbers don't move
+M40=dict(photo='20261203_113325.jpg',cx=1506.5,cy=1452.5,r=1276.0,field=500.0)     # field-stop fits (microscopy/.../code)
+M100=dict(photo='20261203_184155.jpg',cx=6343.0,cy=7701.0,r=4434.5,field=200.0)
+MSPORE=dict(x=6019.5,y=5439.9,half=330)   # spore 2 of the 200 MP run, 7.34 x 4.34 um
+DARK=HexColor('#141b16'); DINK=HexColor('#efe9dc'); DGOLD=HexColor('#c9963a'); DDIM=HexColor('#8f978b')
+SPORE=HexColor('#8b5a2b'); SPORE_HI=HexColor('#b98a55'); WATER=HexColor('#cfe4ec'); WATER_S=HexColor('#5c8ea3')
+CELL=HexColor('#f1e9d6'); CELL2=HexColor('#e3d5b6'); PANEL=HexColor('#faf7f0')
+ST_M=ParagraphStyle('m',fontName='Body',fontSize=10.6,leading=16,textColor=INK,spaceAfter=10)
+ST_MD=ParagraphStyle('md',parent=ST_M,textColor=DINK)
+ST_KICK=ParagraphStyle('k',fontName='DispI',fontSize=19,leading=24,textColor=GOLD)
+ST_CAP=ParagraphStyle('cap',fontName='Body',fontSize=8.8,leading=12.4,textColor=INK)
+ST_FIGCAP=ParagraphStyle('fc',fontName='Fig',fontSize=7,leading=9.4,textColor=DIM)
+
+def _mstats():
+    rows=list(csv.DictReader(open(os.path.join(MDIR,'100x-water-200mp','data','clean_spores.csv'))))
+    L=[float(r['L_um']) for r in rows]; W=[float(r['W_um']) for r in rows]
+    return len(rows),sum(L)/len(L),sum(W)/len(W)
+def _fall_minutes(Lm,Wm):
+    """Stokes settling of a sphere of the spore's volume, spore density 1.1-1.2 g/cm3, over the page height"""
+    de=(Lm*Wm*Wm)**(1/3)*1e-6
+    v=[(rho-1.2)*9.81*de*de/(18*1.81e-5) for rho in (1100,1200)]
+    m=[TH/72*0.0254/x/60 for x in v]
+    words='zero one two three four five six seven eight nine ten'.split()
+    lo,hi=math.floor(min(m)),math.ceil(max(m))
+    return f"{words[lo]} to {words[hi]}" if hi>lo else f"about {words[lo]}"
+def cited(p,subs,dim=DIM):
+    h=ital(p['text'].format(**subs))
+    if p['sources']:
+        h+=f'<br/><font name="Fig" size="7" color="{dim.hexval().replace("0x","#")}">— '+'; '.join(ital(l) for l,_ in p['sources'])+'</font>'
+    return h
+def paras(bk,ps,x,y,w,subs,style=ST_M,dim=DIM):
+    st=ParagraphStyle('src',fontName='Fig',fontSize=7,leading=9.4,textColor=dim)
+    for p in ps:
+        y-=bk.para(ital(p['text'].format(**subs)),x,y,w,style)
+        if p['sources']: y-=2; y-=bk.para('— '+'; '.join(ital(l) for l,_ in p['sources']),x,y,w,st)
+        y-=style.spaceAfter
+    return y
+def _photo(bk,p,x,y,w,h):
+    c=bk.c; c.drawImage(placed(p,w),x,y,w,h); c.linkURL(fullres(p),(x,y,x+w,y+h),relative=0)
+    c.setFont('Fig',5.8); c.setFillColor(FAINT); c.drawString(x,y-7.2,str(FIG[p]))
+def _head(bk,spec,l,t,ink=INK,gold=GOLD):
+    bk.text(l,t+0.24*inch,spec['label'],'FigS',6.5,gold,cs=1.5)
+    bk.text(l,t-38,spec['title'],'Disp',40,ink)
+    return t-0.86*inch
+
+# --- drawing helpers ---
+def _bez(p0,p1,p2,p3,n=24):
+    return [tuple((1-t)**3*a+3*(1-t)**2*t*b+3*(1-t)*t*t*cc+t**3*d for a,b,cc,d in zip(p0,p1,p2,p3)) for t in (i/n for i in range(n+1))]
+def _tube(c,pts,w0,w1,fill,stroke=INK,lw=0.7):
+    """a tapering horn along a centreline: width w0 at the start, w1 at the tip"""
+    L,R=[],[]
+    for i,(x,y) in enumerate(pts):
+        a=pts[min(i+1,len(pts)-1)]; b=pts[max(i-1,0)]; dx,dy=a[0]-b[0],a[1]-b[1]; n=math.hypot(dx,dy) or 1
+        nx,ny=-dy/n,dx/n; w=(w0+(w1-w0)*i/(len(pts)-1))/2
+        L.append((x+nx*w,y+ny*w)); R.append((x-nx*w,y-ny*w))
+    p=c.beginPath(); p.moveTo(*L[0])
+    for q in L[1:]: p.lineTo(*q)
+    tip=pts[-1]; p.curveTo(L[-1][0]+(tip[0]-pts[-2][0])*0.6,L[-1][1]+(tip[1]-pts[-2][1])*0.6,R[-1][0]+(tip[0]-pts[-2][0])*0.6,R[-1][1]+(tip[1]-pts[-2][1])*0.6,*R[-1])
+    for q in R[-2::-1]: p.lineTo(*q)
+    p.close(); c.setFillColor(fill); c.setStrokeColor(stroke); c.setLineWidth(lw); c.drawPath(p,stroke=1,fill=1)
+def _sporeshape(c,x,y,a,b,ang,fill=SPORE,stroke=INK,hi=True,lw=0.7):
+    """a spore seen side on: one side fuller, the inner (adaxial, local -y) side flatter, a small peg at the base"""
+    c.saveState(); c.translate(x,y); c.rotate(ang)
+    p=c.beginPath(); N=72
+    for i in range(N+1):
+        t=2*math.pi*i/N; px=a*math.cos(t); s=math.sin(t); py=b*s*(1.0 if s>0 else 0.72)
+        px*=1-0.06*(1 if math.cos(t)>0 else -1)*(1-abs(s))   # a touch blunter at the far end
+        (p.moveTo if i==0 else p.lineTo)(px,py)
+    p.close(); c.setFillColor(fill); c.setStrokeColor(stroke); c.setLineWidth(lw); c.drawPath(p,stroke=1,fill=1)
+    c.setFillColor(fill); c.circle(-a*0.93,-b*0.42,b*0.2,stroke=1,fill=1)        # the hilar peg
+    if hi:
+        c.setFillColor(SPORE_HI); c.setFillAlpha(0.55); c.ellipse(a*0.05,b*0.22,a*0.62,b*0.68,stroke=0,fill=1); c.setFillAlpha(1)
+    c.restoreState()
+def _lens(c,x,y,a,b,ang,lw=0.6):
+    c.saveState(); c.translate(x,y); c.rotate(ang)
+    c.setFillColor(WATER); c.setStrokeColor(WATER_S); c.setLineWidth(lw); c.ellipse(-a,-b,a,b,stroke=1,fill=1)
+    c.setFillColor(white); c.setFillAlpha(0.8); c.ellipse(-a*0.5,b*0.05,a*0.05,b*0.55,stroke=0,fill=1); c.setFillAlpha(1)
+    c.restoreState()
+def _lab(bk,x,y,t,tx,ty,col=INK,right=False,size=7.4):
+    """a label at (tx,ty) with a hairline to the point (x,y)"""
+    c=bk.c; c.setStrokeColor(col); c.setLineWidth(0.4); w=c.stringWidth(t,'Fig',size)
+    ax=tx-2 if right else tx+w+2
+    sx=(tx-w if right else tx); c.line(x,y,(sx+w+2) if not right and x>tx+w else (sx-2 if x<sx else sx+w/2),ty+2.4)
+    bk.text(tx,ty,t,'Fig',size,col,right=right)
+
+def launch_panel(bk,x,y,w,h,stage):
+    """one moment of the throw, close up: the head of a spore-making cell enters from the left; on its horn, the spore"""
+    c=bk.c; u=h/10.9; X=lambda v:x+(v+1.4)*u; Y=lambda v:y+v*u
+    c.saveState(); p=c.beginPath(); p.roundRect(x,y,w,h,5); c.clipPath(p,stroke=0,fill=0)
+    c.setFillColor(PANEL); c.rect(x,y,w,h,stroke=0,fill=1)
+    hx,hy,hr=1.3,1.7,3.6
+    p=c.beginPath(); p.moveTo(X(-3),Y(hy-hr*0.8)); p.curveTo(X(-1),Y(hy-hr*0.95),X(hx-1),Y(hy-hr),X(hx),Y(hy-hr))
+    p.curveTo(X(hx+hr*0.56),Y(hy-hr),X(hx+hr),Y(hy-hr*0.56),X(hx+hr),Y(hy)); p.curveTo(X(hx+hr),Y(hy+hr*0.56),X(hx+hr*0.56),Y(hy+hr),X(hx),Y(hy+hr))
+    p.curveTo(X(hx-1),Y(hy+hr),X(-1),Y(hy+hr*0.95),X(-3),Y(hy+hr*0.8)); p.close()
+    c.setFillColor(CELL); c.setStrokeColor(INK); c.setLineWidth(0.8); c.drawPath(p,stroke=1,fill=1)
+    def horn(a_deg,tip,bend):
+        a=math.radians(a_deg); bx,by=hx+(hr-0.15)*math.cos(a),hy+(hr-0.15)*math.sin(a)
+        pts=_bez((X(bx),Y(by)),(X(bx+bend[0]),Y(by+bend[1])),(X(tip[0]-0.9),Y(tip[1]-0.1)),(X(tip[0]),Y(tip[1])),20)
+        _tube(c,pts,1.15*u,0.28*u,CELL,lw=0.8); return X(tip[0]),Y(tip[1])
+    horn(-12,(7.6,0.25),(0.9,-0.2))
+    tx,ty=horn(52,(6.3,6.0),(0.5,0.9))
+    A,Bb,ang=3.6*u,2.1*u,15; r=math.radians(ang); ux,uy=math.cos(r),math.sin(r); nx,ny=math.sin(r),-math.cos(r)
+    px,py=-0.93*A,-0.42*Bb
+    sx,sy=tx-(px*ux-py*uy),ty-(px*uy+py*ux)          # the spore's peg sits on the horn's tip
+    film=lambda cx,cy,th: _lens(c,cx-0.12*A*ux+Bb*0.80*nx,cy-0.12*A*uy+Bb*0.80*ny,A*0.46,th*u,ang)
+    if stage<4:
+        _sporeshape(c,sx,sy,A,Bb,ang,lw=0.8)
+        if stage>=2: film(sx,sy,0.24 if stage==2 else 0.3)
+        if stage==2: _lens(c,tx+0.62*u*nx+0.15*u*ux,ty+0.62*u*ny+0.15*u*uy,0.6*u,0.6*u,0)
+        if stage==3: _lens(c,tx+1.12*u*nx+0.45*u*ux,ty+1.12*u*ny+0.45*u*uy,1.12*u,1.12*u,0)
+    else:
+        dx,dy=6.2*u,0.9*u
+        for k,off in enumerate((-1.0,0,1.0)):
+            c.setStrokeColor(Color(GOLD.red,GOLD.green,GOLD.blue,0.3+0.25*k)); c.setLineWidth(1.0)
+            c.line(sx-A*0.3+off*0.25*u,sy+off*1.05*u+dy*0.2,sx+dx-A-0.5*u,sy+dy+off*0.85*u)
+        _sporeshape(c,sx+dx,sy+dy,A,Bb,ang,lw=0.8)
+        _lens(c,sx+dx-0.1*A*ux+Bb*0.92*nx,sy+dy-0.1*A*uy+Bb*0.92*ny,A*0.58,0.55*u,ang)
+        c.setFillColor(INK); c.circle(tx,ty,0.16*u,stroke=0,fill=1)
+    c.restoreState()
+    c.setStrokeColor(RULE); c.setLineWidth(0.6); c.roundRect(x,y,w,h,5,stroke=1,fill=0)
+    return dict(u=u,sx=sx,sy=sy,A=A,B=Bb,nx=nx,ny=ny,ux=ux,uy=uy,tip=(tx,ty),X=X,Y=Y)
+
+def _lead(bk,x0,y0,x1,y1,t,col,right=False):
+    """a hairline from the label end (x1,y1) to the point (x0,y0), the label set beyond it"""
+    c=bk.c; c.setStrokeColor(col); c.setLineWidth(0.45); c.line(x0,y0,x1,y1)
+    bk.text(x1+(-3 if right else 3),y1-2.6,t,'Fig',7.4,col,right=right)
+
+def throw_figure(bk,x,ytop,w,caps):
+    gap=0.24*inch; pw=(w-gap)/2; ph=1.5*inch; y=ytop
+    for row in range(2):
+        hh=0
+        for col in range(2):
+            k=row*2+col; px=x+col*(pw+gap); py=y-ph
+            g=launch_panel(bk,px,py,pw,ph,k+1); u=g['u']; X,Y=g['X'],g['Y']
+            bk.text(px+8,py+ph-22,str(k+1),'Disp',17,GOLD)
+            if k==0:
+                _lead(bk,g['sx']+g['A']*0.62,g['sy']+g['B']*0.45,X(15.2),Y(8.9),'spore',INK)
+                _lead(bk,g['tip'][0]-0.9*u,g['tip'][1]-0.45*u,X(8.8),Y(3.4),'horn',INK)
+                bk.text(X(1.6),Y(1.55),'cell','Fig',7.4,INK,center=True)
+            if k==1:
+                tx,ty=g['tip']; _lead(bk,tx+0.95*u*g['nx'],ty+0.95*u*g['ny'],X(10.6),Y(1.6),'drop of water',WATER_S)
+                fx,fy=g['sx']+g['B']*1.0*g['nx']+0.2*g['A']*g['ux'],g['sy']+g['B']*1.0*g['ny']+0.2*g['A']*g['uy']
+                _lead(bk,fx,fy,X(15.0),Y(4.0),'film of water',WATER_S)
+            hh=max(hh,Paragraph(caps[k],ST_CAP).wrap(pw,999)[1])
+        for col in range(2): bk.para(caps[row*2+col],x+col*(pw+gap),y-ph-6,pw,ST_CAP)
+        y-=ph+6+hh+14
+    return y
+
+def fall_figure(bk,x,y,w,h):
+    """the cap on the paper, cut across its gills: one spore thrown and falling, every gap raining spores, the print piling up below"""
+    c=bk.c; import random; rnd=random.Random(7)
+    paper=y+0.36*inch; top=y+h-0.42*inch; bot=paper+0.55*inch
+    c.setFillColor(CELL2); p=c.beginPath(); p.moveTo(x,top); p.curveTo(x+w*0.22,y+h+0.06*inch,x+w*0.78,y+h+0.06*inch,x+w,top); p.close(); c.drawPath(p,stroke=0,fill=1)
+    c.setStrokeColor(INK); c.setLineWidth(0.8); c.line(x,top,x+w,top); bk.text(x+w/2,top+0.16*inch,'cap','Ital',9,INK,center=True)
+    n=5; sp=w/n; xs=[x+sp*(i+0.5) for i in range(n)]; gaps=[(xs[i]+xs[i+1])/2 for i in range(n-1)]
+    gw_t,gw_b=0.24*inch,0.08*inch
+    half=lambda yy: gw_t/2-(gw_t-gw_b)/2*(top-yy)/(top-bot)
+    # spores falling down every gap: a dotted rain, plus the dust they leave
+    for g in gaps:
+        yy=bot+0.05*inch; k=0
+        while yy<top-0.35*inch:
+            c.setFillColor(Color(SPORE.red,SPORE.green,SPORE.blue,0.5)); c.setStrokeColor(Color(0,0,0,0)); _sporeshape(c,g+rnd.uniform(-1.2,1.2),yy,1.9,1.15,90+rnd.uniform(-15,15),fill=Color(SPORE.red,SPORE.green,SPORE.blue,0.45),stroke=Color(0,0,0,0),hi=False,lw=0.1)
+            yy+=rnd.uniform(0.22,0.32)*inch; k+=1
+    for gx in xs:
+        p=c.beginPath(); p.moveTo(gx-gw_t/2,top); p.lineTo(gx+gw_t/2,top); p.lineTo(gx+gw_b/2,bot+gw_b/2)
+        p.curveTo(gx+gw_b/2,bot-1.5,gx-gw_b/2,bot-1.5,gx-gw_b/2,bot+gw_b/2); p.close()
+        c.setFillColor(CELL); c.setStrokeColor(INK); c.setLineWidth(0.7); c.drawPath(p,stroke=1,fill=1)
+        for k in range(14):
+            yy=top-0.1*inch-k*(top-bot-0.18*inch)/13
+            for s in (1,-1): _sporeshape(c,gx+s*(half(yy)+2.4),yy,2.2,1.3,0 if s>0 else 180,hi=False,lw=0.3)
+    # the paper, and a heap of dust under each gap
+    c.setFillColor(HexColor('#fbfaf6')); c.setStrokeColor(RULE); c.setLineWidth(0.6); c.rect(x-0.12*inch,paper-0.1*inch,w+0.24*inch,0.1*inch,stroke=1,fill=1)
+    c.setStrokeColor(INK); c.setLineWidth(0.8); c.line(x-0.12*inch,paper,x+w+0.12*inch,paper)
+    hw=(sp-gw_b)*0.36
+    for g in gaps+[xs[0]-sp/2,xs[-1]+sp/2]:
+        a,b_=max(g-hw,x-0.1*inch),min(g+hw,x+w+0.1*inch)
+        if b_-a<4: continue
+        p=c.beginPath(); p.moveTo(a,paper); p.curveTo(a+(b_-a)*0.28,paper+9,b_-(b_-a)*0.28,paper+9,b_,paper); p.close()
+        c.setFillColor(SPORE); c.drawPath(p,stroke=0,fill=1)
+        for k in range(40):
+            c.setFillColor(Color(SPORE.red,SPORE.green,SPORE.blue,rnd.uniform(0.3,0.8))); xx=rnd.uniform(a,b_)
+            c.circle(xx,paper+rnd.uniform(0,7.2)*(1-abs((xx-(a+b_)/2)/((b_-a)/2+0.01))),rnd.uniform(0.3,0.6),stroke=0,fill=1)
+    bk.text(x+w+0.12*inch,paper-0.28*inch,'paper','Ital',8.5,INK,right=True)
+    # one spore, followed: off the face of the second gill, into the gap, and down
+    g0=gaps[1]; ly=top-0.1*inch-3*(top-bot-0.18*inch)/13; lx=xs[1]+half(ly)+2.4
+    c.setStrokeColor(GOLD); c.setLineWidth(1.3)
+    p=c.beginPath(); p.moveTo(lx+2.5,ly); p.curveTo(lx+(g0-lx)*0.55,ly+5,g0-1,ly+4,g0,ly-3); c.drawPath(p,stroke=1,fill=0)
+    c.setDash(1.4,2.6); c.line(g0,ly-3,g0,paper+13); c.setDash()
+    a=c.beginPath(); a.moveTo(g0-3.4,paper+16); a.lineTo(g0+3.4,paper+16); a.lineTo(g0,paper+9.5); a.close(); c.setFillColor(GOLD); c.drawPath(a,stroke=0,fill=1)
+    _sporeshape(c,g0,ly-0.62*inch,2.7,1.6,90,fill=GOLD,stroke=GOLD,hi=False)
+    lab=lambda tx,ty,t,col=GOLD: bk.text(tx,ty,t,'Fig',7.6,col)
+    lab(g0+0.09*inch,ly+2,'thrown,'); lab(g0+0.09*inch,ly-7.5,'about 0.1 mm'); lab(g0+0.09*inch,ly-0.65*inch,'falls'); lab(g0+0.09*inch,paper+0.27*inch,'lands under its gap')
+    bk.text(gaps[3]+0.09*inch,top-0.5*inch,'gill','Fig',7.6,INK)
+    c.setStrokeColor(INK); c.setLineWidth(0.4); c.line(gaps[3]+0.07*inch,top-0.48*inch,xs[3]+gw_t*0.38,top-0.47*inch)
+    bk.text(x+w/2,paper-0.28*inch,'the print: a heap of dust under every gap, bare paper under every gill','Fig',7.6,INK,center=True)
+
+def mn_map(bk,x,y,w,spec,live):
+    """Minnesota, its counties, and where each slender pholiota in GBIF was collected"""
+    c=bk.c; M=json.load(open(f'{HERE}/mn-map.json'))
+    lon0,lon1,lat0,lat1=-97.25,-89.45,43.45,49.42; k=math.cos(math.radians(46.3))
+    sc=w/((lon1-lon0)*k); h=(lat1-lat0)*sc
+    P_=lambda lo,la:(x+(lo-lon0)*k*sc,y+(la-lat0)*sc)
+    def rings(geom):
+        cs=geom['c'] if isinstance(geom,dict) else geom; t=geom.get('type','Polygon') if isinstance(geom,dict) else 'Polygon'
+        return [r for poly in cs for r in poly] if t=='MultiPolygon' else cs
+    def path(ring):
+        p=c.beginPath(); p.moveTo(*P_(*ring[0]))
+        for q in ring[1:]: p.lineTo(*P_(*q))
+        p.close(); return p
+    shade={pt[4] for pt in spec['points']}
+    for nm,g in M['counties'].items():
+        for ring in rings(g):
+            col=HexColor('#efe1c2') if nm==spec['here'][4] else (HexColor('#ece7dc') if nm in shade else None)
+            c.setStrokeColor(RULE); c.setLineWidth(0.35)
+            if col: c.setFillColor(col); c.drawPath(path(ring),stroke=1,fill=1)
+            else: c.drawPath(path(ring),stroke=1,fill=0)
+    for ring in M['state']: c.setStrokeColor(INK); c.setLineWidth(0.9); c.drawPath(path(ring),stroke=1,fill=0)
+    for nm,when,la,lo,_,side in spec['points']:
+        X,Y=P_(lo,la); c.setFillColor(INK); c.circle(X,Y,3.0,stroke=0,fill=1); rt=side=='l'; o=-6 if rt else 6
+        bk.text(X+o,Y+1.5,nm,'Fig',7.2,INK,right=rt); bk.text(X+o,Y-7,when,'Fig',6.6,DIM,right=rt)
+    nm,when,la,lo,_,side=spec['here']; X,Y=P_(lo,la); rt=side=='l'; o=-11 if rt else 11
+    c.setFillColor(GOLD); c.circle(X,Y,3.6,stroke=0,fill=1); c.setStrokeColor(GOLD); c.setLineWidth(0.8); c.circle(X,Y,7,stroke=1,fill=0)
+    bk.text(X+o,Y+1.5,nm,'FigS',7.4,GOLD,right=rt); bk.text(X+o,Y-7,when,'Fig',6.6,GOLD,right=rt)
+    if not live: bk.text(X+o,Y-15,'not yet in GBIF','Fig',6.6,GOLD,right=rt)
+    return h
+
+def _mframe(spec,name,px):
+    """the round field of view on the dark page: a square around the field stop, outside the stop set to the page colour"""
+    out=f'{BK}/img/{name}_{px}.jpg'
+    if not os.path.exists(out):
+        Image.MAX_IMAGE_PIXELS=None
+        im=ImageOps.exif_transpose(Image.open(os.path.join(MDIR,'photos',spec['photo']))).convert('RGB')
+        r=spec['r']; box=(round(spec['cx']-r),round(spec['cy']-r),round(spec['cx']+r),round(spec['cy']+r))
+        im=im.crop(box).resize((px,px),Image.LANCZOS)
+        m=Image.new('L',(px*2,px*2),0); ImageDraw.Draw(m).ellipse((4,4,px*2-4,px*2-4),fill=255); m=m.resize((px,px),Image.LANCZOS)
+        im=Image.composite(im,Image.new('RGB',(px,px),(0x14,0x1b,0x16)),m); im.save(out,quality=92)
+    return out
+def _mspore(px):
+    out=f'{BK}/img/mspore_{px}.jpg'
+    if not os.path.exists(out):
+        Image.MAX_IMAGE_PIXELS=None
+        im=ImageOps.exif_transpose(Image.open(os.path.join(MDIR,'photos',M100['photo']))).convert('RGB')
+        h=MSPORE['half']; im=im.crop((round(MSPORE['x']-h),round(MSPORE['y']-h),round(MSPORE['x']+h),round(MSPORE['y']+h)))
+        im.resize((px,px),Image.LANCZOS).save(out,quality=93)
+    return out
+def _bar(c,x,y,length,label,col):
+    c.setFillColor(col); c.rect(x,y,length,2.2,stroke=0,fill=1)
+    c.setFont('Fig',6.6); c.drawString(x,y+5,label)
+
+def micro_pages(bk,story):
+    c=bk.c; n,Lm,Wm=_mstats(); M=MICRO
+    pp=M['print_photo']
+    subs=dict(page_min=_fall_minutes(Lm,Wm),print_page=bk.pm.get('micro',bk.n),n=n,L=f"{Lm:.1f}",W=f"{Wm:.1f}")
+    # 1. brown dust: the print, and the question it raises
+    l,r,b,t=bk.box(); W=r-l; bk.mark('micro'); c.bookmarkPage('micro'); c.addOutlineEntry('Under the microscope','micro',1)
+    y=_head(bk,M['print'],l,t)
+    ph_=y-b-0.12*inch; pw_=min(W*0.58,ph_*0.5)
+    c.drawImage(thumb(pp,pw_,ph_),l,y-ph_,pw_,ph_); c.linkURL(fullres(pp),(l,y-ph_,l+pw_,y),relative=0)
+    c.setFont('Fig',5.8); c.setFillColor(FAINT); c.drawString(l,y-ph_-7.2,str(FIG[pp])); bk.figpage.setdefault(pp,bk.n)
+    tx=l+pw_+0.3*inch; tw=r-tx
+    yy=paras(bk,M['print']['paras'],tx,y,tw,subs)
+    yy-=6; yy-=bk.para(ital(M['print']['kicker']),tx,yy,tw,ST_KICK)
+    gp=M['gills_photo']; gww=tw; ghh=gww/aspect(gp); gy=y-ph_+0.28*inch
+    _photo(bk,gp,tx,gy,gww,ghh); bk.figpage.setdefault(gp,bk.n)
+    bk.para(ital(M['print']['gills_caption']),tx+0.25*inch,gy-3,gww-0.25*inch,ST_FIGCAP)
+    bk.end()
+    # 2. thrown
+    l,r,b,t=bk.box(); W=r-l
+    y=_head(bk,M['throw'],l,t)
+    y=paras(bk,M['throw']['intro'],l,y,W*0.88,subs)-4
+    y=throw_figure(bk,l,y,W,M['throw']['panels'])
+    y=paras(bk,M['throw']['paras'],l,y,W*0.88,subs)
+    kk=M['throw']['kicker']; y-=4; y-=bk.para(ital(kk['text']),l,y,W*0.88,ST_KICK)+2
+    y-=bk.para('— '+'; '.join(ital(a) for a,_ in kk['sources']),l,y,W*0.88,ParagraphStyle('src',fontName='Fig',fontSize=7,leading=9.4,textColor=DIM))
+    bk.end()
+    # 3. then let go
+    l,r,b,t=bk.box(); W=r-l
+    y=_head(bk,M['fall'],l,t)
+    fh=3.3*inch; fall_figure(bk,l+0.1*inch,y-fh,W-0.2*inch,fh); y-=fh+0.12*inch
+    bk.text(l,y,M['fall']['caption'],'Fig',6.9,DIM); y-=0.3*inch
+    paras(bk,M['fall']['paras'],l,y,W*0.88,subs)
+    bk.end()
+    # 4. a fifth of a millimetre (dark ground)
+    c.setFillColor(DARK); c.rect(0,0,PW,PH,stroke=0,fill=1)
+    l,r,b,t=bk.box(); W=r-l
+    _head(bk,M['scope'],l,t,DINK,DGOLD)
+    D1=4.0*inch; D0=2.15*inch; ytop=t-0.86*inch
+    x1=r-D1; x0=l
+    f100=_mframe(M100,'m100',round(D1/72*PPI)); f40=_mframe(M40,'m40',round(D0/72*PPI))
+    c.drawImage(f100,x1,ytop-D1,D1,D1); c.linkURL(fullres(MF100),(x1,ytop-D1,x1+D1,ytop),relative=0)
+    c.drawImage(f40,x0,ytop-D0-0.55*inch,D0,D0); c.linkURL(fullres(MF40),(x0,ytop-D0-0.55*inch,x0+D0,ytop-0.55*inch),relative=0)
+    _bar(c,x1+D1-0.25*inch-D1*20/M100['field'],ytop-D1+0.12*inch,D1*20/M100['field'],'20 µm',DINK)
+    _bar(c,x0+D0/2-D0*100/M40['field']/2,ytop-D0-0.55*inch-0.2*inch,D0*100/M40['field'],'100 µm',DINK)
+    bk.text(x0,ytop-D0-0.55*inch-0.4*inch,'40×   ·   THE PRINT','FigS',6.6,DGOLD,cs=1.2)
+    bk.text(x1,ytop-D1-0.12*inch,'100× OIL   ·   SPORES IN WATER','FigS',6.6,DGOLD,cs=1.2)
+    c.setFont('Fig',6); c.setFillColor(DDIM)
+    c.drawRightString(x0+D0,ytop-D0-0.55*inch-0.4*inch,str(FIG[MF40])); c.drawRightString(x1+D1,ytop-D1-0.12*inch,str(FIG[MF100]))
+    bk.figpage.setdefault(MF40,bk.n); bk.figpage.setdefault(MF100,bk.n)
+    S1=2.75*inch; sy=ytop-D1-0.45*inch-S1
+    sp=_mspore(round(S1/72*PPI)); c.drawImage(sp,l,sy,S1,S1); c.linkURL(fullres(MF100),(l,sy,l+S1,sy+S1),relative=0)
+    span_um=2*MSPORE['half']*M100['field']/(2*M100['r'])
+    _bar(c,l+S1-0.18*inch-S1*2/span_um,sy+0.14*inch,S1*2/span_um,'2 µm',INK)
+    subs['mag']=f"{round(S1/72*25.4e3/span_um,-3):,.0f}"
+    bk.text(l,sy-0.2*inch,'ONE SPORE, 7.3 × 4.3 µm','FigS',6.6,DGOLD,cs=1.2)
+    nx=l+S1+0.35*inch
+    paras(bk,M['scope']['notes'],nx,sy+S1,r-nx,subs,ST_MD,DDIM)
+    bk.end()
+    # 5. seven before this one
+    l,r,b,t=bk.box(); W=r-l; R_=M['record']; live=R_['gbif_live']
+    y=_head(bk,R_,l,t)
+    mw=W*0.52; mh=mn_map(bk,l,y-(W*0.52)*(49.42-43.45)/((-89.45+97.25)*math.cos(math.radians(46.3))),mw,R_,live)
+    ym=y-mh
+    ym-=0.12*inch; ym-=bk.para(ital(R_['map_caption']),l,ym,mw*0.95,ST_FIGCAP)
+    tx=l+mw+0.3*inch; tw=r-tx
+    yy=paras(bk,R_['paras'][:1],tx,y,tw,subs)
+    y2=min(yy,ym-0.22*inch)
+    y2=paras(bk,R_['paras'][1:],l,y2,W*0.88,subs)
+    paras(bk,[R_['reveal_live' if live else 'reveal']],l,y2,W*0.88,subs,ParagraphStyle('rv',parent=ST_M,fontSize=12,leading=18))
+    bk.end()
+
 def build(path,pm):
     bk=Book(path,pm); c=bk.c
     # cover
@@ -659,6 +983,7 @@ def build(path,pm):
             top0=opener(bk,s)
             for k,o in enumerate(s['o'],1): visit_pages(bk,Visit(s,o,k),top0 if k==1 else None)
             if s['id'] in PLATES: plate_page(bk,s['id'])
+            if s['id']==MICRO['after']: micro_pages(bk,s)
     # about the photographs
     l,r,b,t=bk.box(); W=r-l; c.bookmarkPage('about'); c.addOutlineEntry('About the photographs','about',0); bk.mark('about')
     bk.text(l,t-34,'About the photographs','Disp',30,INK)
@@ -720,16 +1045,37 @@ def sources(bk,pm):
                     c.setFont('Fig',5.6); c.setFillColor(FAINT); c.drawRightString(r,y,str(pm.get('fig:'+str(p),'')))
                     y-=8.2
                 y-=5
+            if s['id']==MICRO['after']:
+                if y-12-8.2*2<b: bk.end(); l,r,b,y=page(False)
+                c.setFont('FigS',6.8); c.setFillColor(INK); c.drawString(l,y,'Dec 3')
+                c.setFont('Body',7.6); c.drawString(l+0.48*inch,y,'Under the microscope: spores from the print')
+                c.setFillColor(DIM); c.setFont('Fig',6.6); c.drawRightString(r,y,'p. '+str(pm.get('micro','')+3 if pm.get('micro') else '')); y-=9.4
+                for p in (MF40,MF100):
+                    c.setFont('FigS',6); c.setFillColor(GOLD); c.drawRightString(l+CI-5,y,str(FIG[p]))
+                    iu=f'inaturalist.org/photos/{p}'; c.setFont('Fig',5.9); c.setFillColor(DIM); c.drawString(l+CI,y,iu); c.linkURL('https://www.'+iu,(l+CI,y-2,CC-6,y+6),relative=0)
+                    cu=CFILE.get(p)
+                    if cu:
+                        fs=5.9
+                        while c.stringWidth(cu,'Fig',fs)>r-CC-0.3*inch and fs>4.6: fs-=0.1
+                        c.setFont('Fig',fs); c.setFillColor(INK); c.drawString(CC,y,cu); c.linkURL('https://'+cu,(CC,y-2,r,y+6),relative=0)
+                    else: c.setFont('Ital',5.9); c.setFillColor(DIM); c.drawString(CC,y,'not on Commons')
+                    c.setFont('Fig',5.6); c.setFillColor(FAINT); c.drawRightString(r,y,str(pm.get('fig:'+str(p),'')))
+                    y-=8.2
+                y-=5
             y-=10
     srcs={}
     for k in BLIPS:
         for bl in BLIPS[k]:
             for lab,u in bl['sources']: srcs.setdefault(u,lab)
+    for part in ('print','throw','fall','scope','record'):
+        sp=MICRO[part]
+        for nt in sp.get('intro',[])+sp.get('paras',[])+sp.get('notes',[])+[sp[k] for k in ('kicker','reveal_live' if MICRO['record']['gbif_live'] else 'reveal') if isinstance(sp.get(k),dict)]:
+            for lab,u in nt['sources']: srcs.setdefault(u,lab)
     if srcs:
         if y-30-21*len(srcs)<b: bk.end(); l,r,b,y=page(False)
-        bk.text(l,y,'Sources for the notes in the series openers','Disp',12,INK); y-=14
+        bk.text(l,y,'Sources for the notes','Disp',12,INK); y-=14
         for u,lab in srcs.items():
-            c.setFont('Body',7.6); c.setFillColor(INK); c.drawString(l,y,re.sub(r'\*(.+?)\*',r'\1',lab)); y-=9.5
+            y+=7.6; y-=bk.para(ital(lab),l,y,r-l,ParagraphStyle('sl',fontName='Body',fontSize=7.6,leading=9.5,textColor=INK)); y-=5.6   # para's top sits a line above the old baseline
             uu=u.replace('https://',''); fs=6.6
             while c.stringWidth(uu,'Fig',fs)>r-l and fs>4.8: fs-=0.1
             c.setFont('Fig',fs); c.setFillColor(GOLD); c.drawString(l,y,uu); c.linkURL(u,(l,y-2,r,y+7),relative=0); y-=12
