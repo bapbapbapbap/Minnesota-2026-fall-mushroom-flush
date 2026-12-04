@@ -66,6 +66,35 @@ def field_stop(g):
     return cx, cy, r, res[keep].std(), se_r, len(pts)
 
 
+def field_stop_radial(g, cx, cy, rmin, rmax, iters=4):
+    """Field stop as a thin line: for frames where field_stop() locks onto the
+    soft edge of the lit disc instead (e.g. 100x, where the lit disc sits well
+    inside the ring). From a rough centre, each of 360 rays looks for the
+    sharpest thin bright line between rmin and rmax; a circle is fit to those
+    points with outlier rejection, and the centre is re-estimated."""
+    gs = ndi.gaussian_filter(g, 0.7)
+    rs = np.arange(rmin, rmax, 0.25)
+    for _ in range(iters):
+        pts = []
+        for t in np.radians(np.arange(0, 360, 1.0)):
+            p = ndi.map_coordinates(gs, [cy + rs * np.sin(t), cx + rs * np.cos(t)], order=1)
+            th = p - ndi.median_filter(p, 25)          # top-hat: thin line over local level
+            k = int(np.argmax(th))
+            if th[k] > 2:
+                pts.append((cx + rs[k] * np.cos(t), cy + rs[k] * np.sin(t)))
+        pts = np.array(pts, float)
+        for _ in range(6):
+            x0, y0, r = fit_circle(pts)
+            res = np.hypot(pts[:, 0] - x0, pts[:, 1] - y0) - r
+            keep = np.abs(res) < max(2.5 * res.std(), 1.5)
+            if keep.all():
+                break
+            pts = pts[keep]
+        cx, cy = x0, y0
+    sd = res[keep].std()
+    return cx, cy, r, sd, sd / math.sqrt(keep.sum()), int(keep.sum())
+
+
 def ray_edges(norm, cy, cx, n_rays=48, rmax=34):
     """Outer edge radius on each ray for each edge definition (NaN if unclean)."""
     ang = np.linspace(0, 2 * np.pi, n_rays, endpoint=False)

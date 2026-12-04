@@ -82,13 +82,19 @@ def main():
     ap.add_argument("--obj", type=float, default=40, help="objective magnification")
     ap.add_argument("--keep", type=int, nargs="*", default=[], help="candidate ids that pass the visual check")
     ap.add_argument("--outdir", default=os.path.join(HERE, ".."))
+    ap.add_argument("--ring-guess", type=float, nargs=4, metavar=("CX", "CY", "RMIN", "RMAX"),
+                    help="find the field stop as a thin line between RMIN and RMAX px from a rough "
+                         "centre (use when the default edge search fails, e.g. at 100x)")
     args = ap.parse_args()
     data_dir, fig_dir = os.path.join(args.outdir, "data"), os.path.join(args.outdir, "figures")
     os.makedirs(data_dir, exist_ok=True); os.makedirs(fig_dir, exist_ok=True)
 
     im = ImageOps.exif_transpose(Image.open(args.photo)).convert("RGB")
     a = np.asarray(im).astype(float)
-    cx0, cy0, r, ring_sd, ring_se, ring_n = S.field_stop(a.mean(2))
+    if args.ring_guess:
+        cx0, cy0, r, ring_sd, ring_se, ring_n = S.field_stop_radial(a.mean(2), *args.ring_guess)
+    else:
+        cx0, cy0, r, ring_sd, ring_se, ring_n = S.field_stop(a.mean(2))
     upp = args.fn * 1000 / args.obj / (2 * r)
 
     G = a[:, :, 1]
@@ -176,23 +182,29 @@ def main():
         gal.save(os.path.join(fig_dir, name), quality=90)
 
     if clean:
-        big = ImageFont.truetype("DejaVuSans-Bold.ttf", 26)
-        R2, Z2 = 30, 8
+        # grid: up to 6 columns at 8x for a handful of spores, 12 columns at 4x for many
+        few = len(clean) <= 6
+        R2, Z2, ncol2 = 30, (8 if few else 4), (len(clean) if few else 12)
+        big = ImageFont.truetype("DejaVuSans-Bold.ttf", 26 if few else 14)
         T2 = 2 * R2 * Z2
-        fig = Image.new("RGB", (len(clean) * T2 + 40, T2 + 60), "white")
+        lab = 60 if few else 28
+        nrow2 = (len(clean) + ncol2 - 1) // ncol2
+        fig = Image.new("RGB", (ncol2 * T2 + 40, nrow2 * (T2 + lab) + 10), "white")
         fd = ImageDraw.Draw(fig)
         for n, s in enumerate(clean):
             x0, y0 = int(s["x"]) - R2, int(s["y"]) - R2
             t = im.crop((x0, y0, x0 + 2 * R2, y0 + 2 * R2)).resize((T2, T2), Image.LANCZOS)
             td = ImageDraw.Draw(t)
-            td.line(ellipse_xy(s, x0, y0, Z2), fill=(220, 0, 0), width=2)
+            td.line(ellipse_xy(s, x0, y0, Z2), fill=(220, 0, 0), width=2 if few else 1)
             bar = 5 / upp * Z2
-            td.rectangle([T2 - 20 - bar, T2 - 30, T2 - 20, T2 - 22], fill="black")
-            td.text((T2 - 20 - bar, T2 - 62), "5 µm", fill="black", font=big)
-            px = 20 + n * T2
-            fig.paste(t, (px, 10))
-            fd.text((px + 6, T2 + 18), f"#{s['id']}  {s['L']*upp:.2f} × {s['W']*upp:.2f} µm  Q {s['L']/s['W']:.2f}",
-                    fill="black", font=big)
+            td.rectangle([T2 - 10 - bar, T2 - 16, T2 - 10, T2 - 12], fill="black")
+            if n == 0 or few:
+                td.text((T2 - 10 - bar, T2 - 22 - (26 if few else 14)), "5 µm", fill="black", font=big)
+            px, py = 20 + (n % ncol2) * T2, 10 + (n // ncol2) * (T2 + lab)
+            fig.paste(t, (px, py))
+            txt = (f"#{s['id']}  {s['L']*upp:.2f} × {s['W']*upp:.2f} µm  Q {s['L']/s['W']:.2f}" if few
+                   else f"#{s['id']} {s['L']*upp:.2f}×{s['W']*upp:.2f}")
+            fd.text((px + 4, py + T2 + 4), txt, fill="black", font=big)
         fig.save(os.path.join(fig_dir, "clean_spores.png"))
 
     lines = [f"photo: {os.path.basename(args.photo)}",

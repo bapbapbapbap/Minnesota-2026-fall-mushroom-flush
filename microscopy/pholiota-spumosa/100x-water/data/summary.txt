@@ -1,0 +1,12 @@
+photo: 20261203_evening_100x_oil_water.jpg
+field stop: 1196.2 px across (circle-fit residual sd 0.3 px, 159 edge points)
+calibration: FN20 / 100x = 200 um field -> 0.1672 um/px
+candidate spots: 399; automatic fits: 125; clean (visual check): 114 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21, 22, 23, 24, 25, 27, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 99, 100, 101, 102, 103, 104, 106, 107, 108, 110, 111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 122, 123, 124, 125]
+
+length um: mean 6.88  sd 0.45  95% CI of mean (t, 113 df) 6.80-6.97  range 5.98-8.28
+width um : mean 4.13  sd 0.19  95% CI of mean (t, 113 df) 4.10-4.17  range 3.81-4.61
+Q        : mean 1.67  sd 0.11  95% CI of mean (t, 113 df) 1.65-1.69  range 1.43-2.01
+
+systematic bands on the means (not in the CI):
+  edge definition 30%/70%: length 6.78-6.98 um, width 4.04-4.22 um
+  field number FN18-FN22: length 6.19-7.57 um, width 3.72-4.55 um
