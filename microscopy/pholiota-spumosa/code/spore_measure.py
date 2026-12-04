@@ -66,19 +66,19 @@ def field_stop(g):
     return cx, cy, r, res[keep].std(), se_r, len(pts)
 
 
-def field_stop_radial(g, cx, cy, rmin, rmax, iters=4):
+def field_stop_radial(g, cx, cy, rmin, rmax, iters=4, scale=1.0):
     """Field stop as a thin line: for frames where field_stop() locks onto the
     soft edge of the lit disc instead (e.g. 100x, where the lit disc sits well
     inside the ring). From a rough centre, each of 360 rays looks for the
     sharpest thin bright line between rmin and rmax; a circle is fit to those
     points with outlier rejection, and the centre is re-estimated."""
-    gs = ndi.gaussian_filter(g, 0.7)
+    gs = ndi.gaussian_filter(g, 0.7 * scale)
     rs = np.arange(rmin, rmax, 0.25)
     for _ in range(iters):
         pts = []
         for t in np.radians(np.arange(0, 360, 1.0)):
             p = ndi.map_coordinates(gs, [cy + rs * np.sin(t), cx + rs * np.cos(t)], order=1)
-            th = p - ndi.median_filter(p, 25)          # top-hat: thin line over local level
+            th = p - ndi.median_filter(p, int(round(25 * scale)) | 1)  # top-hat: thin line over local level
             k = int(np.argmax(th))
             if th[k] > 2:
                 pts.append((cx + rs[k] * np.cos(t), cy + rs[k] * np.sin(t)))
@@ -86,7 +86,7 @@ def field_stop_radial(g, cx, cy, rmin, rmax, iters=4):
         for _ in range(6):
             x0, y0, r = fit_circle(pts)
             res = np.hypot(pts[:, 0] - x0, pts[:, 1] - y0) - r
-            keep = np.abs(res) < max(2.5 * res.std(), 1.5)
+            keep = np.abs(res) < max(2.5 * res.std(), 1.5 * scale)
             if keep.all():
                 break
             pts = pts[keep]
@@ -95,18 +95,21 @@ def field_stop_radial(g, cx, cy, rmin, rmax, iters=4):
     return cx, cy, r, sd, sd / math.sqrt(keep.sum()), int(keep.sum())
 
 
-def ray_edges(norm, cy, cx, n_rays=48, rmax=34):
-    """Outer edge radius on each ray for each edge definition (NaN if unclean)."""
+def ray_edges(norm, cy, cx, n_rays=48, rmax=34, scale=1.0):
+    """Outer edge radius on each ray for each edge definition (NaN if unclean).
+    scale: pixels per pixel of the 0.167 um/px frame the constants were tuned on;
+    every length below is in those units times scale, sampled every 0.5 px."""
     ang = np.linspace(0, 2 * np.pi, n_rays, endpoint=False)
+    rmax = rmax * scale
     rs = np.arange(0, rmax, 0.5)
     out = {f: np.full(n_rays, np.nan) for f in EDGE_FRACS}
     for i, t in enumerate(ang):
         ys, xs = cy + rs * np.sin(t), cx + rs * np.cos(t)
         prof = ndi.map_coordinates(norm, [ys, xs], order=1, mode="nearest")
-        prof = ndi.gaussian_filter1d(prof, 1.0)
+        prof = ndi.gaussian_filter1d(prof, 1.0 * scale)
         # dark rim: deepest point in the first 22 px
-        k = np.argmin(prof[: int(22 / 0.5)])
-        if k < 4:                           # rim right at the centre: not a spore centre
+        k = np.argmin(prof[: int(22 * scale / 0.5)])
+        if k < 4 * scale:                   # rim right at the centre: not a spore centre
             continue
         rim = prof[k]
         # background reached after the rim?
@@ -118,10 +121,11 @@ def ray_edges(norm, cy, cx, n_rays=48, rmax=34):
         # must not dip again before reaching background (another spore)
         if prof[k:j_bg + 1].min() < rim - 0.02:
             continue
-        top = min(1.0, np.median(prof[j_bg:j_bg + 8]))
+        nb = int(round(8 * scale))
+        top = min(1.0, np.median(prof[j_bg:j_bg + nb]))
         for f in EDGE_FRACS:
             level = rim + f * (top - rim)
-            seg = prof[k:j_bg + 9]
+            seg = prof[k:j_bg + nb + 1]
             idx = np.where(seg >= level)[0]
             if len(idx) == 0:
                 continue

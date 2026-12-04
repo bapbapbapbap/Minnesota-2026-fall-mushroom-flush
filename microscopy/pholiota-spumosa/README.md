@@ -3,15 +3,16 @@
 Field-stop-calibrated phone micrography of the slender pholiota collection in
 *Fall Flush at Saint John's Arboretum (2026)*. By Jacob Hadjiyanis, assisted by Claude. CC BY 4.0.
 
-**Result (n = 114, 100× oil, water mount):** spores (6.0–)6.2–7.7(–8.3) × (3.8–)3.9–4.5(–4.6) µm,
-mean **6.88 × 4.13 µm**, Q 1.5–1.9, mean Q **1.67**. The range is the 5th–95th percentile, with the extremes in brackets.
-The 95% CI of the mean is 6.80–6.97 µm (length) and 4.10–4.17 µm (width).
+**Result (n = 111, 100× oil, water mount, 200 MP camera original):** spores (6.0–)6.2–7.7(–7.9) × (3.8–)3.8–4.4(–4.7) µm,
+mean **6.90 × 4.10 µm**, Q 1.54–1.87, mean Q **1.68**. The range is the 5th–95th percentile, with the extremes in brackets.
+The 95% CI of the mean is 6.82–6.98 µm (length) and 4.06–4.13 µm (width).
+This supersedes the n = 114 run on the chat copy of the same frame (6.88 × 4.13 µm); see [200 MP rerun](#200-mp-rerun-camera-original).
 
 This matches published *P. spumosa*. Smith & Hesler (1968) give 7–9 × 4–4.5 µm, and they note that most
 North American herbarium collections under the name measure 5.5–8 × 4–4.5 µm. Spores alone do not
 separate *P. spumosa* from the rest of the "spumosa complex", so cystidia are still needed (see Next steps).
 
-![Length vs width of 114 spores, with the 40× pilot and published ranges](100x-water/figures/spore_LW.png)
+![Length vs width of 111 spores from the 200 MP original, with the 40× pilot and published ranges](100x-water-200mp/figures/spore_LW.png)
 
 ## Specimen
 
@@ -27,7 +28,7 @@ separate *P. spumosa* from the rest of the "spumosa complex", so cystidia are st
 - **Objectives used:** Plan 100× oil (main result); Plan 40× / 0.65 (pilot).
 - **Camera:** Samsung Galaxy S24 Ultra, handheld at the eyepiece.
 
-## Main result: 100× oil, water mount (3 Dec 2026, evening)
+## First 100× run: chat copy, n = 114 (3 Dec 2026, evening; superseded by the 200 MP rerun)
 
 **Mount.** Spores from the print, dispersed in water under a coverslip. The field is well spread:
 most spores are single and lie flat in face or profile view.
@@ -72,6 +73,58 @@ The other **114** were kept. Per-spore data: `100x-water/data/clean_spores.csv`.
 
 `data/summary.txt` still prints an FN18–FN22 band; with FN20 confirmed it no longer applies.
 
+## 200 MP rerun (camera original)
+
+**Photo.** `photos/20261203_184155.jpg`: the camera original of the 100× frame, shot in the S24 Ultra's 200 MP mode
+(16320 × 12240 px, 9.1 MB, camera EXIF intact; the phone recorded no GPS fix indoors). The chat copy the n = 114 run used is the same frame
+downscaled 7.378× and recompressed.
+
+**Calibration.** Field stop 8869.0 px across (`field_stop_radial`, ring guess scaled ×7.378; residual sd 2.1 px, 167 edge points):
+
+    µm/px = (20 × 1000 / 100) / 8869.0 px = 0.02255 µm/px
+
+That is 0.5% finer than the chat copy's ring scaled up (0.02266 µm/px), so lengths read 0.5% shorter from calibration alone.
+A difference that size is inside the stage-micrometer systematic below; only a micrometer can say which ring fit is closer.
+
+**Method.** `measure_spores.py --scale 7.3779`: every pixel-based limit (size gates, fit tolerances, ray length, blur, crop size)
+is multiplied by the scale, so spores face the same physical tests as before. At `--scale 1` the code reproduces the n = 114 run
+byte for byte (`candidates.csv` and `summary.txt` identical). `--match-old` carries the earlier visual check over by position:
+an automatic fit here that lands on a spore kept before is kept.
+
+**Spores.** 124 automatic fits. 99 of the 114 earlier spores refit and are kept; the other 15 (earlier ids 1, 15, 19, 23, 49, 51, 80, 83, 97,
+103, 114, 121, 122, 123, 125) did not pass the automatic fit at this resolution. 18 fits are new; checked by eye on
+the camera original, 12 pass (new ids 1, 11, 12, 13, 23, 24, 25, 28, 41, 97, 111, 117) and 6 fail (26, 110: touching a neighbour;
+47: on the contact between two spores; 109, 120: soft or stacked; 60: debris, 3.2 × 2.3 µm). Total **n = 111**.
+Pairing: `100x-water-200mp/data/match_old.txt`. Per-spore data: `100x-water-200mp/data/clean_spores.csv`.
+
+| | Length (µm) | Width (µm) | Q |
+|---|---|---|---|
+| Mean (sd) | 6.90 (0.43) | 4.10 (0.19) | 1.68 (0.11) |
+| 95% CI of mean | 6.82–6.98 | 4.06–4.13 | 1.66–1.70 |
+| 5th–95th percentile | 6.2–7.7 | 3.8–4.4 | 1.54–1.87 |
+| Min–max | 6.04–7.90 | 3.76–4.65 | 1.45–2.01 |
+
+**What the 7× pixels bought.** Same 99 spores, both resolutions: per-spore differences have sd 0.10 µm (length) and 0.03 µm (width);
+at equal calibration the means agree within 0.02 µm. The gain is in the edge: the 30%/70% edge-definition band on the means
+narrows from 0.21 to 0.16 µm in length and from 0.18 to 0.12 µm in width. More pixels cannot beat the optics: at 0.023 µm/px the frame
+is sampled well past what a 100× oil objective resolves (about 0.25 µm), so the original removes the undersampling and
+recompression of the chat copy rather than adding detail beyond the lens.
+
+| Source | Mean length (µm) | Mean width (µm) | Status |
+|---|---|---|---|
+| Sampling, n = 111 (95% CI) | 6.82–6.98 | 4.06–4.13 | — |
+| Edge definition (30% / 70%) | 6.81–6.97 | 4.04–4.16 | Narrower than on the chat copy |
+| Field-stop fit, chat copy vs original | 0.5% | 0.5% | Inside the next line |
+| Nominal objective magnification and field-stop size | probably a few % | probably a few % | Only a stage micrometer can check this |
+
+Reproduce:
+
+    cd code
+    python3 measure_spores.py ../photos/20261203_184155.jpg --fn 20 --obj 100 --scale 7.3779 \
+        --ring-guess 6322.9 7643.5 4168.5 4721.9 --outdir ../100x-water-200mp \
+        --match-old ../100x-water/data/candidates.csv --old-scale 1 --keep 1 11 12 13 23 24 25 28 41 97 111 117
+    python3 plot_lw.py 100x-water-200mp
+
 ## Pilot: 40× dry mount (3 Dec 2026, morning)
 
 Spores scraped from the print, mounted dry, 40× / 0.65. Frame: `photos/20261203_113325.jpg` (the other two frames are the same field).
@@ -102,7 +155,7 @@ was not supported. The 100× data supports a length of about 7 µm. The width is
 
 - [ ] Gill squash from the dried specimen for pleurocystidia, cheilocystidia and chrysocystidia. This is what separates *P. spumosa* from the rest of the complex.
 - [ ] Look for the germ pore at 100×. Smith & Hesler describe it as distinct, without a truncate apex.
-- [ ] Replace the chat copy of the 100× photo with the camera original and rerun.
+- [x] Replace the chat copy of the 100× photo with the camera original and rerun (done: 200 MP, n = 111).
 - [ ] Photograph a stage micrometer through the same setup to check the field-stop calibration.
 
 ## Reproduce

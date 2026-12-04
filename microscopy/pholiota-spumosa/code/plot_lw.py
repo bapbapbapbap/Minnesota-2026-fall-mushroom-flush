@@ -2,9 +2,10 @@
 """Length vs width of the 100x water-mount spores, with the dry 40x pilot and the
 published ranges for Pholiota spumosa (Smith & Hesler 1968).
 
-  python3 plot_lw.py      -> ../100x-water/figures/spore_LW.png
+  python3 plot_lw.py              -> ../100x-water/figures/spore_LW.png (chat copy, n = 114)
+  python3 plot_lw.py 100x-water-200mp -> ../100x-water-200mp/figures/spore_LW.png (camera original)
 """
-import csv, os
+import csv, os, sys
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -19,7 +20,8 @@ def load(path):
     return np.array([float(r["L_um"]) for r in rows]), np.array([float(r["W_um"]) for r in rows])
 
 
-L, W = load(os.path.join(HERE, "..", "100x-water", "data", "clean_spores.csv"))
+RUN = sys.argv[1] if len(sys.argv) > 1 else "100x-water"
+L, W = load(os.path.join(HERE, "..", RUN, "data", "clean_spores.csv"))
 Lp, Wp = load(os.path.join(HERE, "..", "data", "clean_spores.csv"))
 
 fig, ax = plt.subplots(figsize=(7, 5.2), dpi=150)
@@ -37,4 +39,4 @@ ax.set_title("Pholiota spumosa spores, Saint John's Arboretum — field-stop cal
 ax.legend(fontsize=8, loc="lower right", frameon=False)
 ax.spines[["top", "right"]].set_visible(False)
 fig.tight_layout()
-fig.savefig(os.path.join(HERE, "..", "100x-water", "figures", "spore_LW.png"))
+fig.savefig(os.path.join(HERE, "..", RUN, "figures", "spore_LW.png"))
