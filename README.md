@@ -44,6 +44,7 @@ print and share. DOI: [10.5281/zenodo.24735471](https://doi.org/10.5281/zenodo.2
 | [`photos.csv`](photos.csv) | Each photo file → its Commons page, iNaturalist photo and observation |
 | [`book/`](book/) | Book sources and build scripts; [`book/photo-picks.csv`](book/photo-picks.csv) lists every visit's photos and page as built |
 | [`scripts/`](scripts/) | The PowerShell pipeline that took the photos from iNaturalist and the phone to Commons |
+| [`microscopy/pholiota-spumosa/`](microscopy/pholiota-spumosa/) | Spore measurements of the slender pholiota: the paper ([doi:10.5281/zenodo.24811124](https://doi.org/10.5281/zenodo.24811124)), per-spore data, micrographs and code |
 
 ## Where the photos live
 
