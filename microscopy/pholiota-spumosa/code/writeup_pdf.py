@@ -111,19 +111,13 @@ def main():
     dW = [float(r["W_um"]) - float(old[pairs[r["id"]]]["W_um"]) for r in rows if r["id"] in pairs and old[pairs[r["id"]]]["clean"] == "1"]
     npair = len(dL)
 
-    # settling (Stokes), from the mean size
-    de = (s["L"]["mean"] * s["W"]["mean"] ** 2) ** (1 / 3)          # um; equal-volume sphere of a prolate spheroid
-    mu, g, rho_a = 1.81e-5, 9.81, 1.2
-    v = {rho: (rho - rho_a) * g * (de * 1e-6) ** 2 / (18 * mu) for rho in (1100, 1200)}
-    Re = v[1200] * de * 1e-6 / 1.5e-5
-
     f = lambda x, d=2: f"{x:.{d}f}"
     sL, sW, sQ = s["L"], s["W"], s["Q"]
     notation = (f"({f(sL['min'])}–){f(sL['p5'],1)}–{f(sL['p95'],1)}(–{f(sL['max'])}) × "
                 f"({f(sW['min'])}–){f(sW['p5'],1)}–{f(sW['p95'],1)}(–{f(sW['max'])}) µm")
 
     story = []
-    story += [P("Spores of <i>Pholiota spumosa</i> from Saint John's Arboretum, Minnesota: their size, and how they fall", h1),
+    story += [P("Spore size of <i>Pholiota spumosa</i> from Saint John's Arboretum, Minnesota", h1),
               P("Jacob Hadjiyanis, assisted by Claude · December 2026 · CC BY 4.0", by),
               P(f"Supplement to <i>Fall Flush at Saint John's Arboretum (2026)</i>, doi:{BOOK_DOI} · "
                 f"data and code: {REPO.replace('https://', '')}", by), Spacer(1, 10)]
@@ -131,9 +125,7 @@ def main():
     res = Table([[P(f"<b>Result.</b> Spores {notation}, mean <b>{f(sL['mean'])} × {f(sW['mean'])} µm</b>, "
                     f"Q = {f(sQ['p5'])}–{f(sQ['p95'])}, Qm = <b>{f(sQ['mean'])}</b>, n = {s['n']}; "
                     f"spore print, water mount, 100× oil. This falls within the published range for <i>P. spumosa</i> "
-                    f"and, with the field characters, supports identification at species rather than genus. "
-                    f"A spore this size settles through still air at about {f(v[1100]*1e3,1)}–{f(v[1200]*1e3,1)} mm/s, "
-                    f"roughly 5 cm a minute.", box)]], colWidths=[6.9 * inch])
+                    f"and, with the field characters, supports identification at species rather than genus.", box)]], colWidths=[6.9 * inch])
     res.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), HexColor('#f1ede4')), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                              ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 8),
                              ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
@@ -143,17 +135,16 @@ def main():
               P(f"A cluster in wood-chip mulch under a young cultivated Freeman maple (<i>Acer</i> × <i>freemanii</i>), "
                 f"Saint John's Arboretum, Collegeville, Stearns County, Minnesota (45.5793, −94.3949). Photographed in the field "
                 f"on 3 November 2026, 14:48–14:58 CST. Caps viscid, young gills pale yellow, stems hollow and fibrillose, "
-                f"base fuzzy. Spore print cinnamon brown, on paper split black and white, photographed on 4 November 2026 at "
+                f"base fuzzy. Spore print cinnamon brown, photographed on 4 November 2026 at "
                 f"14:11; the iNaturalist observation takes its date from that photo "
                 f"(<a href='https://www.inaturalist.org/observations/{OBS}' color='#9c6d14'>iNaturalist {OBS}</a>; "
                 f"revisited 6 November, <a href='https://www.inaturalist.org/observations/{OBS2}' color='#9c6d14'>{OBS2}</a>). "
-                f"The dried specimen and a mulch sample are kept by the author. The field photographs are in the book "
-                f"and on Wikimedia Commons at full resolution.")]
+                f"Dried specimen and mulch sample kept by the author.")]
 
     story += [P("2. Microscopy", h2),
               P("Spores from the print were dispersed in water under a coverslip and examined on 3 December 2026 with an "
-                "Evident (Olympus) CX23 brightfield microscope (CX23RTFS2): 10× eyepiece with field number 20 "
-                "(engraved “10X/20”), Plan 100× oil-immersion objective. The image was taken by hand through the eyepiece "
+                "Evident (Olympus) CX23 brightfield microscope (CX23RTFS2): 10× eyepiece, field number 20, "
+                "Plan 100× oil-immersion objective. The image was taken by hand through the eyepiece "
                 "with a Samsung Galaxy S24 Ultra in its 200-megapixel mode (16320 × 12240 pixels; "
                 f"<a href='{COMMONS_100}' color='#9c6d14'>Commons</a>, iNaturalist photo 771080548). "
                 "The mount is well spread: most spores lie single and flat (Fig. 1).")]
@@ -170,15 +161,14 @@ def main():
                 f"points with outlier rejection, re-centring four times. The fit gives <i>D</i> = {RING_PX:.1f} px "
                 f"(residual sd {RING_SD} px, {RING_N} points), so"),
               P(f"<i>s</i> = <i>d</i> / <i>D</i> = {FN*1000/OBJ:.0f} µm / {RING_PX:.1f} px = {upp:.5f} µm per pixel.", eq),
-              P(f"That sampling is about ten times finer than the objective can resolve: by Abbe's limit, "
-                f"<i>λ</i> / 2NA ≈ 0.55 / (2 × 1.25) ≈ 0.22 µm for green light at the nominal NA of 1.25. "
-                f"The extra pixels do not add detail beyond the lens; they remove the camera from the error budget.")]
+              P(f"This is about ten times finer than the objective resolves (Abbe limit <i>λ</i> / 2NA ≈ 0.22 µm at the "
+                f"nominal NA of 1.25), so pixel size does not limit the measurement.")]
 
     story += [P("4. Measurement", h2),
               P("The method is in <font face='Fig'>code/measure_spores.py</font> and <font face='Fig'>code/spore_measure.py</font>. "
-                "Pixel limits below are given at this frame's scale."),
-              P(f"<b>Image.</b> The green channel is used (on a Bayer sensor green is sampled twice as densely as red or blue) "
-                f"and divided by its own background, a Gaussian blur of σ = {80*SC*upp:.0f} µm, so that the background reads 1."),
+                "Limits are given in µm at this frame's scale."),
+              P(f"<b>Image.</b> The green channel, the most densely sampled on a Bayer sensor, divided by its own background "
+                f"(Gaussian blur, σ = {80*SC*upp:.0f} µm) so that background reads 1."),
               P("<b>Candidates.</b> Laplacian-of-Gaussian blob detection at the scale of a spore finds candidate spots inside "
                 "the lit field: 375 here."),
               P(f"<b>Edges.</b> From each candidate, 48 rays are cast (Fig. 2a). Along each ray the dark rim is the deepest "
@@ -209,8 +199,7 @@ def main():
                 "the sample standard deviation (<i>n</i> − 1) and a 95% confidence interval"),
               P(f"<i>x̄</i> ± <i>t</i><sub>0.975, <i>n</i>−1</sub> · <i>s</i> / √<i>n</i>, with <i>t</i><sub>0.975, {s['n']-1}</sub> = {s['t']:.3f}.", eq),
               P("Ranges are written in the usual mycological form, (minimum–) 5th–95th percentile (–maximum), "
-                "with percentiles by linear interpolation; the extremes are given to 0.01 µm so they stay distinct "
-                "from the percentiles.")]
+                "with percentiles by linear interpolation.")]
 
     res_head = P("6. Results", h2)
     rows_t = [["", "Length (µm)", "Width (µm)", "Q"],
@@ -247,55 +236,26 @@ def main():
                 f"clustered growth in wood-chip mulch, a cinnamon-brown print), the spores are consistent with <i>P. spumosa</i> "
                 f"and support identification at species rather than at genus.")]
 
-    story += [P("9. How they fall", h2),
-              P("These spores were not dropped. Like most basidiomycetes, <i>Pholiota</i> fires each spore off its gill with a "
-                "surface-tension catapult: a droplet (Buller's drop) grows at the base of the spore and, when it merges with "
-                "a second film of water on the spore, the released surface energy launches it (Stolze-Rybczynski et al. 2009). "
-                "From gills, the launch is short, 0.1 mm or less, just enough to clear the gill before the spore falls "
-                "between the gills and out under the cap (Stolze-Rybczynski et al. 2009; Fischer et al. 2010). "
-                "A single gilled mushroom can release some 30,000 spores a second (Hassett et al. 2015)."),
-              P("Once free, a spore falls at the speed at which air drag balances its weight. For a particle this small that is "
-                "given by Stokes' law. Treating the spore as a prolate spheroid of the mean size, the sphere of equal volume has diameter"),
-              P(f"<i>d</i><sub>e</sub> = (<i>L W</i>²)<sup>1/3</sup> = ({f(sL['mean'])} × {f(sW['mean'])}²)<sup>1/3</sup> = {de:.2f} µm,", eq),
-              P("and the settling speed is"),
-              P(f"<i>v</i> = (<i>ρ</i><sub>s</sub> − <i>ρ</i><sub>a</sub>) <i>g d</i><sub>e</sub>² / 18<i>μ</i> "
-                f"= {v[1100]*1e3:.2f}–{v[1200]*1e3:.2f} mm/s,", eq),
-              P(f"for a spore density <i>ρ</i><sub>s</sub> of 1.1–1.2 g/cm³ (1.2 is the value Fischer et al. 2010 assume for "
-                f"basidiospores), air density 1.2 kg/m³ and air viscosity <i>μ</i> = 1.81 × 10<super>−5</super> Pa·s. That is about "
-                f"<b>5 cm a minute</b>. The Reynolds number is about {Re/10**math.floor(math.log10(Re)):.0f} × 10<super>{math.floor(math.log10(Re))}</super>, far below 1, so Stokes' law holds; the elongated shape "
-                f"would slow it slightly more. Out of the gills, most spores come down close by: for six ectomycorrhizal species "
-                f"whose spores Galante et al. (2011) trapped and modelled, the model put 95% within 58 cm of the cap. The print is the spores that came "
-                f"straight down in still air; the few that reach moving air can be carried much farther.")]
-
-    story += [P("10. Limitations", h2),
+    story += [P("9. Limitations", h2),
               P("The scale rests on the nominal field number and objective magnification; no stage micrometer image was "
                 "obtained. Cystidia and the germ pore were not examined. One collection, one print and one frame were measured.")]
 
-    story += [P("11. Data and code", h2),
+    story += [P("10. Data and code", h2),
               P(f"Per-spore measurements, every automatic fit, the photographs, the code and the commands that reproduce "
                 f"each figure: <a href='{REPO}' color='#9c6d14'>{REPO.replace('https://', '')}</a>. "
-                f"The 100× frame is on Wikimedia Commons and iNaturalist under CC BY 4.0, like the rest of the book's photographs.")]
+                f"The 100× frame is on Wikimedia Commons and iNaturalist, CC BY 4.0.")]
 
     story += [P("References", h2)] + [P(x, ref) for x in (
-        f"Fischer MWF, Stolze-Rybczynski JL, Cui Y, Money NP (2010). How far and how fast can mushroom spores fly? Physical "
-        f"limits on ballistospore size and discharge distance in the Basidiomycota. <i>Fungal Biology</i> 114(8): 669–675. "
-        f"doi:10.1016/j.funbio.2010.06.002",
         "Fitzgibbon A, Pilu M, Fisher RB (1999). Direct least square fitting of ellipses. <i>IEEE Transactions on Pattern "
         "Analysis and Machine Intelligence</i> 21(5): 476–480.",
-        "Galante TE, Horton TR, Swaney DP (2011). 95% of basidiospores fall within 1 m of the cap: a field- and "
-        "modeling-based study. <i>Mycologia</i> 103(6): 1175–1183. doi:10.3852/10-388",
         f"Hadjiyanis J (2026). <i>Fall Flush at Saint John's Arboretum (2026)</i>. Zenodo. doi:{BOOK_DOI}",
-        "Hassett MO, Fischer MWF, Money NP (2015). Mushrooms as rainmakers: how spores act as nuclei for raindrops. "
-        "<i>PLoS ONE</i> 10(10): e0140407. doi:10.1371/journal.pone.0140407",
         "Smith AH, Hesler LR (1968). <i>The North American Species of Pholiota</i>. Hafner, New York. Species 172, "
-        "<i>Pholiota spumosa</i>. Online edition: mykoweb.com/Pholiota",
-        "Stolze-Rybczynski JL, Cui Y, Stevens MHH, Davis DJ, Fischer MWF, Money NP (2009). Adaptation of the spore "
-        "discharge mechanism in the Basidiomycota. <i>PLoS ONE</i> 4(1): e4163. doi:10.1371/journal.pone.0004163")]
+        "<i>Pholiota spumosa</i>. Online edition: mykoweb.com/Pholiota")]
 
     story += [P("Appendix: earlier measurements of the same print", h2),
               P(f"<b>40× dry pilot</b> (3 December, morning). Spores scraped from the print and mounted dry, 40× / 0.65 objective, "
                 f"n = {len(Lp)}: {f(Lp.mean())} × {f(Wp.mean())} µm. A dry mount shifts the apparent spore edge, and three spores "
-                f"cannot give a mean; it is kept for the record and not used.", small),
+                f"cannot give a mean; not used.", small),
               P(f"<b>100× frame, small copy</b> (3 December, evening). The same frame as the main result, measured first on a "
                 f"copy 7.4 times smaller (1659 × 2212 px, recompressed): n = {s0['n']}, {f(s0['L']['mean'])} × "
                 f"{f(s0['W']['mean'])} µm, Q {f(s0['Q']['mean'])}. On the full 200-megapixel frame, with every pixel limit "
@@ -313,8 +273,8 @@ def main():
         c.restoreState()
 
     doc = BaseDocTemplate(OUT, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.75 * inch,
-                          bottomMargin=0.8 * inch, title="Spores of Pholiota spumosa from Saint John's Arboretum, Minnesota",
-                          author="Jacob Hadjiyanis, assisted by Claude", subject="Spore measurements and settling", creator="writeup_pdf.py")
+                          bottomMargin=0.8 * inch, title="Spore size of Pholiota spumosa from Saint John's Arboretum, Minnesota",
+                          author="Jacob Hadjiyanis, assisted by Claude", subject="Spore measurements", creator="writeup_pdf.py")
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")
     doc.addPageTemplates([PageTemplate(id="p", frames=[frame], onPage=page)])
     doc.build(story)
