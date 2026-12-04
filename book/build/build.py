@@ -29,6 +29,7 @@ LAYOUT=json.load(open(f'{HERE}/layout.json',encoding='utf-8'))
 for n,f in [('Disp','Lit-Disp'),('DispI','Lit-DispItal'),('Body','Lit-Body'),('Bold','Lit-Bold'),('Ital','Lit-Ital'),('Fig','Fig-Reg'),('FigS','Fig-Semi')]:
     pdfmetrics.registerFont(TTFont(n,f'{F}/{f}.ttf'))
 addMapping('Body',0,0,'Body');addMapping('Body',1,0,'Bold');addMapping('Body',0,1,'Ital');addMapping('Body',1,1,'Bold')
+addMapping('Fig',0,0,'Fig');addMapping('Fig',0,1,'Ital');addMapping('Fig',1,0,'FigS');addMapping('Fig',1,1,'FigS')   # species names in captions and source lines set in italic
 
 INK=HexColor('#1c201b'); DIM=HexColor('#7a8075'); GOLD=HexColor('#9c6d14'); RULE=HexColor('#d9d6cc'); FAINT=HexColor('#b9bab2')
 MODE=sys.argv[2] if len(sys.argv)>2 else 'screen'
@@ -760,11 +761,12 @@ def fall_figure(bk,x,y,w,h):
     paper=y+0.36*inch; top=y+h-0.42*inch; bot=paper+0.55*inch
     c.setFillColor(CELL2); p=c.beginPath(); p.moveTo(x,top); p.curveTo(x+w*0.22,y+h+0.06*inch,x+w*0.78,y+h+0.06*inch,x+w,top); p.close(); c.drawPath(p,stroke=0,fill=1)
     c.setStrokeColor(INK); c.setLineWidth(0.8); c.line(x,top,x+w,top); bk.text(x+w/2,top+0.16*inch,'cap','Ital',9,INK,center=True)
-    n=5; sp=w/n; xs=[x+sp*(i+0.5) for i in range(n)]; gaps=[(xs[i]+xs[i+1])/2 for i in range(n-1)]
+    n=4; sp=w/n; xs=[x+sp*(i+0.5) for i in range(n)]; gaps=[(xs[i]+xs[i+1])/2 for i in range(n-1)]
     gw_t,gw_b=0.24*inch,0.08*inch
     half=lambda yy: gw_t/2-(gw_t-gw_b)/2*(top-yy)/(top-bot)
     # spores falling down every gap: a dotted rain, plus the dust they leave
     for g in gaps:
+        if g==gaps[1]: continue          # the followed spore falls alone down its gap
         yy=bot+0.05*inch; k=0
         while yy<top-0.35*inch:
             c.setFillColor(Color(SPORE.red,SPORE.green,SPORE.blue,0.5)); c.setStrokeColor(Color(0,0,0,0)); _sporeshape(c,g+rnd.uniform(-1.2,1.2),yy,1.9,1.15,90+rnd.uniform(-15,15),fill=Color(SPORE.red,SPORE.green,SPORE.blue,0.45),stroke=Color(0,0,0,0),hi=False,lw=0.1)
@@ -796,11 +798,17 @@ def fall_figure(bk,x,y,w,h):
     c.setDash(1.4,2.6); c.line(g0,ly-3,g0,paper+13); c.setDash()
     a=c.beginPath(); a.moveTo(g0-3.4,paper+16); a.lineTo(g0+3.4,paper+16); a.lineTo(g0,paper+9.5); a.close(); c.setFillColor(GOLD); c.drawPath(a,stroke=0,fill=1)
     _sporeshape(c,g0,ly-0.62*inch,2.7,1.6,90,fill=GOLD,stroke=GOLD,hi=False)
-    lab=lambda tx,ty,t,col=GOLD: bk.text(tx,ty,t,'Fig',7.6,col)
-    lab(g0+0.09*inch,ly+2,'thrown,'); lab(g0+0.09*inch,ly-7.5,'about 0.1 mm'); lab(g0+0.09*inch,ly-0.65*inch,'falls'); lab(g0+0.09*inch,paper+0.27*inch,'lands under its gap')
-    bk.text(gaps[3]+0.09*inch,top-0.5*inch,'gill','Fig',7.6,INK)
-    c.setStrokeColor(INK); c.setLineWidth(0.4); c.line(gaps[3]+0.07*inch,top-0.48*inch,xs[3]+gw_t*0.38,top-0.47*inch)
+    lab=lambda tx,ty,t,col=GOLD: bk.text(tx,ty,t,'Fig',7.2,col)
+    lab(g0+0.07*inch,ly+2,'thrown,'); lab(g0+0.07*inch,ly-7.3,'about 0.1 mm'); lab(g0+0.09*inch,ly-0.65*inch,'falls'); lab(g0+0.09*inch,paper+0.27*inch,'lands under its gap')
+    gl=xs[-1]+0.42*inch; bk.text(gl+0.02*inch,top-0.5*inch,'gill','Fig',7.6,INK)
+    c.setStrokeColor(INK); c.setLineWidth(0.4); c.line(gl,top-0.48*inch,xs[-1]+gw_t*0.38,top-0.47*inch)
     bk.text(x+w/2,paper-0.28*inch,'the print: a heap of dust under every gap, bare paper under every gill','Fig',7.6,INK,center=True)
+
+def _htext(bk,x,y,t,font,size,col,right=False):
+    c=bk.c; w=c.stringWidth(t,font,size); x0=x-w if right else x
+    to=c.beginText(); to.setTextOrigin(x0,y); to.setFont(font,size); to.setTextRenderMode(1)
+    c.saveState(); c.setStrokeColor(white); c.setLineWidth(2.6); c.setLineJoin(1); to.textOut(t); c.drawText(to); c.restoreState()
+    bk.text(x,y,t,font,size,col,right=right)
 
 def mn_map(bk,x,y,w,spec,live):
     """Minnesota, its counties, and where each slender pholiota in GBIF was collected"""
@@ -825,11 +833,11 @@ def mn_map(bk,x,y,w,spec,live):
     for ring in M['state']: c.setStrokeColor(INK); c.setLineWidth(0.9); c.drawPath(path(ring),stroke=1,fill=0)
     for nm,when,la,lo,_,side in spec['points']:
         X,Y=P_(lo,la); c.setFillColor(INK); c.circle(X,Y,3.0,stroke=0,fill=1); rt=side=='l'; o=-6 if rt else 6
-        bk.text(X+o,Y+1.5,nm,'Fig',7.2,INK,right=rt); bk.text(X+o,Y-7,when,'Fig',6.6,DIM,right=rt)
+        _htext(bk,X+o,Y+1.5,nm,'Fig',7.2,INK,right=rt); _htext(bk,X+o,Y-7,when,'Fig',6.6,DIM,right=rt)
     nm,when,la,lo,_,side=spec['here']; X,Y=P_(lo,la); rt=side=='l'; o=-11 if rt else 11
     c.setFillColor(GOLD); c.circle(X,Y,3.6,stroke=0,fill=1); c.setStrokeColor(GOLD); c.setLineWidth(0.8); c.circle(X,Y,7,stroke=1,fill=0)
-    bk.text(X+o,Y+1.5,nm,'FigS',7.4,GOLD,right=rt); bk.text(X+o,Y-7,when,'Fig',6.6,GOLD,right=rt)
-    if not live: bk.text(X+o,Y-15,'not yet in GBIF','Fig',6.6,GOLD,right=rt)
+    _htext(bk,X+o,Y+1.5,nm,'FigS',7.4,GOLD,right=rt); _htext(bk,X+o,Y-7,when,'Fig',6.6,GOLD,right=rt)
+    if not live: _htext(bk,X+o,Y-15,'not yet in GBIF','Fig',6.6,GOLD,right=rt)
     return h
 
 def _mframe(spec,name,px):
@@ -866,11 +874,12 @@ def micro_pages(bk,story):
     c.drawImage(thumb(pp,pw_,ph_),l,y-ph_,pw_,ph_); c.linkURL(fullres(pp),(l,y-ph_,l+pw_,y),relative=0)
     c.setFont('Fig',5.8); c.setFillColor(FAINT); c.drawString(l,y-ph_-7.2,str(FIG[pp])); bk.figpage.setdefault(pp,bk.n)
     tx=l+pw_+0.3*inch; tw=r-tx
-    yy=paras(bk,M['print']['paras'],tx,y,tw,subs)
-    yy-=6; yy-=bk.para(ital(M['print']['kicker']),tx,yy,tw,ST_KICK)
-    gp=M['gills_photo']; gww=tw; ghh=gww/aspect(gp); gy=y-ph_+0.28*inch
+    gp=M['gills_photo']; gww=tw; ghh=gww/aspect(gp); gy=y-ghh       # the gills, top-aligned with the print
     _photo(bk,gp,tx,gy,gww,ghh); bk.figpage.setdefault(gp,bk.n)
-    bk.para(ital(M['print']['gills_caption']),tx+0.25*inch,gy-3,gww-0.25*inch,ST_FIGCAP)
+    yy=gy-3-bk.para(ital(M['print']['gills_caption']),tx+0.25*inch,gy-3,gww-0.25*inch,ST_FIGCAP)
+    paras(bk,M['print']['paras'],tx,yy-0.3*inch,tw,subs)
+    kh=Paragraph(ital(M['print']['kicker']),ST_KICK).wrap(tw,999)[1]   # the kicker closes the page, level with the print's foot
+    bk.para(ital(M['print']['kicker']),tx,y-ph_+kh-4,tw,ST_KICK)
     bk.end()
     # 2. thrown
     l,r,b,t=bk.box(); W=r-l
@@ -884,7 +893,7 @@ def micro_pages(bk,story):
     # 3. then let go
     l,r,b,t=bk.box(); W=r-l
     y=_head(bk,M['fall'],l,t)
-    fh=3.3*inch; fall_figure(bk,l+0.1*inch,y-fh,W-0.2*inch,fh); y-=fh+0.12*inch
+    fh=4.1*inch; fall_figure(bk,l+0.1*inch,y-fh,W-0.2*inch,fh); y-=fh+0.12*inch
     bk.text(l,y,M['fall']['caption'],'Fig',6.9,DIM); y-=0.3*inch
     paras(bk,M['fall']['paras'],l,y,W*0.88,subs)
     bk.end()
@@ -893,16 +902,16 @@ def micro_pages(bk,story):
     l,r,b,t=bk.box(); W=r-l
     _head(bk,M['scope'],l,t,DINK,DGOLD)
     D1=4.0*inch; D0=2.15*inch; ytop=t-0.86*inch
-    x1=r-D1; x0=l
+    x1=r-D1; x0=l; o40=(D1-D0)/2          # the 40x circle sits level with the centre of the 100x one
     f100=_mframe(M100,'m100',round(D1/72*PPI)); f40=_mframe(M40,'m40',round(D0/72*PPI))
     c.drawImage(f100,x1,ytop-D1,D1,D1); c.linkURL(fullres(MF100),(x1,ytop-D1,x1+D1,ytop),relative=0)
-    c.drawImage(f40,x0,ytop-D0-0.55*inch,D0,D0); c.linkURL(fullres(MF40),(x0,ytop-D0-0.55*inch,x0+D0,ytop-0.55*inch),relative=0)
+    c.drawImage(f40,x0,ytop-D0-o40,D0,D0); c.linkURL(fullres(MF40),(x0,ytop-D0-o40,x0+D0,ytop-o40),relative=0)
     _bar(c,x1+D1-0.25*inch-D1*20/M100['field'],ytop-D1+0.12*inch,D1*20/M100['field'],'20 µm',DINK)
-    _bar(c,x0+D0/2-D0*100/M40['field']/2,ytop-D0-0.55*inch-0.2*inch,D0*100/M40['field'],'100 µm',DINK)
-    bk.text(x0,ytop-D0-0.55*inch-0.4*inch,'40×   ·   THE PRINT','FigS',6.6,DGOLD,cs=1.2)
+    _bar(c,x0+D0/2-D0*100/M40['field']/2,ytop-D0-o40-0.2*inch,D0*100/M40['field'],'100 µm',DINK)
+    bk.text(x0,ytop-D0-o40-0.4*inch,'40×   ·   THE PRINT','FigS',6.6,DGOLD,cs=1.2)
     bk.text(x1,ytop-D1-0.12*inch,'100× OIL   ·   SPORES IN WATER','FigS',6.6,DGOLD,cs=1.2)
     c.setFont('Fig',6); c.setFillColor(DDIM)
-    c.drawRightString(x0+D0,ytop-D0-0.55*inch-0.4*inch,str(FIG[MF40])); c.drawRightString(x1+D1,ytop-D1-0.12*inch,str(FIG[MF100]))
+    c.drawRightString(x0+D0,ytop-D0-o40-0.4*inch,str(FIG[MF40])); c.drawRightString(x1+D1,ytop-D1-0.12*inch,str(FIG[MF100]))
     bk.figpage.setdefault(MF40,bk.n); bk.figpage.setdefault(MF100,bk.n)
     S1=2.75*inch; sy=ytop-D1-0.45*inch-S1
     sp=_mspore(round(S1/72*PPI)); c.drawImage(sp,l,sy,S1,S1); c.linkURL(fullres(MF100),(l,sy,l+S1,sy+S1),relative=0)
@@ -937,7 +946,7 @@ def build(path,pm):
     asof=date.fromisoformat(GRADES['as_of'])
     txt=[f"<b>{TITLE}</b>",
      "By Jacob Hadjiyanis, assisted by Claude. "+VERSION,
-     "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
+     "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026, and through the microscope on December 3. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
      "Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.",
      "This book records what grew and how it changed; it is not a guide to identification or edibility. Many wild mushrooms are toxic, some fatally, and dangerous species can closely resemble edible ones.",
      "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Click any photograph for its full-resolution original. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
@@ -945,7 +954,7 @@ def build(path,pm):
      f"DOI: doi.org/{DOI}",
      f'This book on iNaturalist: <a href="{JOURNAL}" color="#9c6d14">the journal post “Fall Flush at Saint John\'s Arboretum (2026), a free photo book”</a> by ieatfrogsandbugsanddirt, with a photo from every series.',
      f"Project files, scripts and source for this book: {REPO}",
-     f"This book shows {len(FIG)} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
+     f"This book shows {len(FIG)-2} of the {sum(len(v[4]) for v in O.values())} photographs taken on these visits, each led by the photo its observation leads with on iNaturalist, and two taken through the microscope. Every photograph carries a figure number; the Image sources list at the back gives each figure's iNaturalist and Wikimedia Commons link.",
      "Cover: every subject followed across more than one visit, under its name, from the lead photograph of each visit; the small numbers are days since the first visit."]
     yy=b+sum(Paragraph(p,cs).wrap(W*0.72,9999)[1]+6 for p in txt)
     for p in txt: yy-=bk.para(p,l,yy,W*0.72,cs)+6
@@ -962,7 +971,9 @@ def build(path,pm):
     line('Introduction','intro','Disp',15); y-=32
     for g in GROUPS:
         y-=4; line(g,'g:'+g,'Disp',15); y-=21
-        for s in [s for s in S if s['g']==g]: line(s['n'],'s:'+s['id'],'Body',10.5,0.28*inch); y-=16
+        for s in [s for s in S if s['g']==g]:
+            line(s['n'],'s:'+s['id'],'Body',10.5,0.28*inch); y-=16
+            if s['id']==MICRO['after']: line('Under the microscope','micro','Ital',10.5,0.56*inch); y-=16
         y-=10
     y-=4; line('About the photographs','about','Disp',15); y-=26
     line('Image sources','figs','Disp',15)
