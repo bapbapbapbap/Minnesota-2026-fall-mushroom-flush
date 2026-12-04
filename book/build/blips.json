@@ -2,7 +2,7 @@
  "_comment": "Short cited notes printed after a series' opening text. Keyed by series id from S.js; at most one note per series, two sentences. *word* is set in italics. Every source is listed with its link in the Index of links. Edit freely and rebuild.",
  "slippery-jack": [
   {
-   "text": "Missing the pines of home, the monks began planting conifers in 1896, raised from seed that Fr. Adrian Schmitt's forester father and brothers sent by sailing ship: the oldest documented reforestation in Minnesota. The slippery jack is native to Europe and has travelled the world with planted pines, so it most likely came with the Abbey's plantings, though not in the 1896 seed, which carries no fungus; no record says when.",
+   "text": "Missing the pines of home, the monks began planting conifers in 1896, raised in a nursery by Stumpf Lake from seed that Fr. Adrian Schmitt's forester father and brothers sent from Germany by sailing ship: the oldest documented reforestation in Minnesota. The Abbey's records put that first planting, Scots pine among it, just south of the prep school on ground cleared by an 1894 tornado, which is where this stand grows; no later planting of Scots pine is recorded there. The slippery jack is native to Europe and has spread around the world with planted pines; how and when it reached Saint John's is not recorded.",
    "sources": [
     [
      "Benedictine Institute, \"Benedictine Bits: The Pines of Saint John's\"",
@@ -13,8 +13,16 @@
      "https://csbsju.edu/outdooru/abbeyarboretum/landscape/pines"
     ],
     [
+     "Saint John's Abbey, *Land Management Plan* (planting table after Schwietz 1985)",
+     "https://csbsju.edu/outdooru/wp-content/uploads/sites/102/2024/07/Current-OSB-Land-Management-PLan.pdf"
+    ],
+    [
      "Ke et al., \"Global population structures and demographic history of *Suillus luteus*\"",
      "https://doi.org/10.1111/nph.71381"
+    ],
+    [
+     "bioRxiv preprint, \"An experimental test of local adaptation in native and introduced populations of an ectomycorrhizal fungus, *Suillus luteus*\"",
+     "https://doi.org/10.1101/2024.09.14.613092"
     ]
    ]
   }
