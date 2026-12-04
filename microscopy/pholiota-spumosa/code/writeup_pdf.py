@@ -151,9 +151,11 @@ def main():
                 f"on 3 November 2026, 14:48–14:58 CST. Caps viscid, young gills pale yellow, stems hollow and fibrillose, "
                 f"base fuzzy. Spore print cinnamon brown, photographed on 4 November 2026 at "
                 f"14:11; the iNaturalist observation takes its date from that photo "
-                f"(<a href='https://www.inaturalist.org/observations/{OBS}' color='#9c6d14'>iNaturalist {OBS}</a>; "
-                f"revisited 6 November, <a href='https://www.inaturalist.org/observations/{OBS2}' color='#9c6d14'>{OBS2}</a>). "
-                f"Dried specimen and mulch sample kept by the author.")]
+                f"(<a href='https://www.inaturalist.org/observations/{OBS}' color='#9c6d14'>inaturalist.org/observations/{OBS}</a>; "
+                f"revisited 6 November, <a href='https://www.inaturalist.org/observations/{OBS2}' color='#9c6d14'>observations/{OBS2}</a>). "
+                f"Dried specimen and mulch sample kept by the author. Both visits are photographed in <i>Fall Flush at Saint "
+                f"John's Arboretum (2026)</i> (Hadjiyanis 2026, <a href='https://doi.org/{BOOK_DOI}' color='#9c6d14'>"
+                f"doi:{BOOK_DOI}</a>), the book this paper supplements.")]
 
     story += [P("2. Microscopy", h2),
               P("Spores from the print were dispersed in water under a coverslip and examined on 3 December 2026 with an "
@@ -275,22 +277,26 @@ def main():
         "Analysis and Machine Intelligence</i> 21(5): 476–480.",
         "GBIF.org (3 December 2026). Occurrences of <i>Pholiota spumosa</i> (taxon 9109424), Minnesota, United States. "
         "api.gbif.org/v1/occurrence/search?taxonKey=9109424&amp;country=US&amp;stateProvince=Minnesota",
-        f"Hadjiyanis J (2026). <i>Fall Flush at Saint John's Arboretum (2026)</i>. Zenodo. doi:{BOOK_DOI}",
+        f"Hadjiyanis J (2026). <i>Pholiota spumosa</i>, Saint John's Arboretum, Collegeville, Minnesota. iNaturalist "
+        f"observations <a href='https://www.inaturalist.org/observations/{OBS}' color='#9c6d14'>inaturalist.org/observations/{OBS}</a> "
+        f"(3–4 November 2026) and <a href='https://www.inaturalist.org/observations/{OBS2}' color='#9c6d14'>{OBS2}</a> (6 November 2026)",
+        f"Hadjiyanis J (2026). <i>Pholiota spumosa</i> spores, 100x oil, Collegeville MN, 2026-12-03 (iNaturalist photo 771080548). "
+        f"Wikimedia Commons, CC BY 4.0. <a href='{COMMONS_100}' color='#9c6d14'>commons.wikimedia.org</a>",
+        f"Hadjiyanis J (2026). <i>Fall Flush at Saint John's Arboretum (2026)</i>. Zenodo. "
+        f"<a href='https://doi.org/{BOOK_DOI}' color='#9c6d14'>doi:{BOOK_DOI}</a>",
         "Smith AH, Hesler LR (1968). <i>The North American Species of Pholiota</i>. Hafner, New York. Species 172, "
         "<i>Pholiota spumosa</i>. Online edition: mykoweb.com/Pholiota")]
 
     story += [P("Appendix: earlier measurements of the same print", h2),
-              P(f"<b>40× dry pilot</b> (3 December, morning). Spores scraped from the print and mounted dry, 40× / 0.65 objective, "
+              P(f"<b>40× dry pilot.</b> Print spores mounted dry, 40× / 0.65 objective, "
                 f"n = {len(Lp)}: {f(Lp.mean())} × {f(Wp.mean())} µm. A dry mount shifts the apparent spore edge, and three spores "
                 f"cannot give a mean; not used.", small),
-              P(f"<b>100× frame, small copy</b> (3 December, evening). The same frame as the main result, measured first on a "
-                f"copy 7.4 times smaller (1659 × 2212 px, recompressed): n = {s0['n']}, {f(s0['L']['mean'])} × "
-                f"{f(s0['W']['mean'])} µm, Q {f(s0['Q']['mean'])}. On the full 200-megapixel frame, with every pixel limit "
-                f"scaled by 7.378 so that each spore meets the same physical tests, {npair} of those spores refit and were kept "
-                f"by position; 15 did not pass the automatic fit at full size. The per-spore differences have mean "
-                f"{np.mean(dL):+.2f} µm (length) and {np.mean(dW):+.2f} µm (width); most of that is the field-stop fit, which "
-                f"reads 0.5% wider on the full frame. The 30%/70% edge band on the means narrows from 0.21 to "
-                f"{e70L-e30L:.2f} µm in length and from 0.18 to {e70W-e30W:.2f} µm in width.", small)]
+              P(f"<b>100× frame, small copy.</b> The same frame, first measured on a copy 7.4 times smaller "
+                f"(1659 × 2212 px, recompressed): n = {s0['n']}, {f(s0['L']['mean'])} × {f(s0['W']['mean'])} µm, Q "
+                f"{f(s0['Q']['mean'])}. With every pixel limit scaled by 7.378, {npair} of those spores refit on the full frame "
+                f"and 15 did not. Per-spore differences average {np.mean(dL):+.2f} µm (length) and {np.mean(dW):+.2f} µm "
+                f"(width), mostly from the field-stop fit, which reads 0.5% wider on the full frame; the 30%/70% edge band "
+                f"narrows from 0.21 to {e70L-e30L:.2f} µm (length) and 0.18 to {e70W-e30W:.2f} µm (width).", small)]
 
     def page(c, doc):
         c.saveState()
