@@ -208,6 +208,16 @@ function Get-WikipediaArticle([string]$sci) {
 # ---------------------------------------------------------------- build pages
 $cameraCat = Resolve-Category @('Taken with Samsung Galaxy S24 Ultra') 'camera'
 $midden = $null
+# iNat copies that were cropped or colour-edited before upload (feature-matched to their originals): say so on the page
+$edited = @{}
+$matchedCsv = Join-Path $Root 'originals-matched.csv'
+if (Test-Path -LiteralPath $matchedCsv) { foreach ($r in (Import-Csv -LiteralPath $matchedCsv)) { if ($r.Status -eq 'match' -and $r.Note -like 'iNat copy *') { $edited[($r.iNatPhoto -split '/')[-1]] = $r.Note } } }
+# micrographs (microscopy-matches.csv): same pipeline, but the page says what was imaged and how,
+# and the place goes in {{Object location}} (where the specimen grew), since the camera was at the microscope.
+$micro = @{}
+$microCsv = Join-Path $Root 'microscopy-matches.csv'
+if (Test-Path -LiteralPath $microCsv) { foreach ($r in (Import-Csv -LiteralPath $microCsv)) { if ($r.Status -eq 'match' -and $r.iNatPhoto -like 'http*') { $micro[($r.iNatPhoto -split '/')[-1]] = $r } } }
+$microCat = $null
 $batch = New-Object System.Collections.ArrayList
 $picks = New-Object System.Collections.ArrayList
 $preview = New-Object System.Text.StringBuilder
@@ -223,9 +233,20 @@ foreach ($m in (Import-Csv -LiteralPath $Manifest)) {
     if ($m.File -notmatch '_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})') { Write-Host "  can't read date from $($m.File), skipped" -ForegroundColor Yellow; $problems++; continue }
     $date = '{0}-{1}-{2}' -f $Matches[1], $Matches[2], $Matches[3]
     $place = Get-Place $o
+    $mi = $micro[$photoIds[0]]
+    if ($mi) {
+        $title = Clean-Title ('{0} spores, {1}, {2}, {3} (iNaturalist photo {4}).jpg' -f $o.scientific_name, $mi.Objective, $place.Short, $date, $photoIds[0])
+        $desc = 'Spores of {0}, micrograph taken {1}: {2} mount, {3} objective, {4}. From a spore print of the collection at {5}, observed {6}. iNaturalist observation [https://www.inaturalist.org/observations/{7} {7}] ({8}), photo [https://www.inaturalist.org/photos/{9} {9}].' -f (Format-Taxon $o), $date, $mi.Mount, $mi.Objective, $mi.Scope, $place.Long, $o.observed_on, $o.id, (Get-GradeText $o), $photoIds[0]
+        if ($mi.Measurements) { $desc += ' ' + $mi.Measurements }
+        if ($mi.Data) { $desc += " Method and per-spore data: [$($mi.Data) GitHub]." }
+    } else {
     $title = Clean-Title ('{0}, {1}, {2} (iNaturalist photo {3}).jpg' -f $o.scientific_name, $place.Short, $date, $photoIds[0])
 
     $desc = '{0} at {1}, photographed {2}. iNaturalist observation [https://www.inaturalist.org/observations/{3} {3}] ({4}), photo [https://www.inaturalist.org/photos/{5} {5}].' -f (Format-Taxon $o), $place.Long, $date, $o.id, (Get-GradeText $o), $photoIds[0]
+    }
+    $ed = $edited[$photoIds[0]]
+    if ($ed -like 'iNat copy cropped*') { $desc += ' This is the full camera frame; the iNaturalist copy is cropped from it.' }
+    elseif ($ed) { $desc += ' This is the unedited camera original; the iNaturalist copy is colour-adjusted.' }
     $ser = $seriesOf[$o.id]
     $seriesPage = ''
     if ($ser) { $seriesPage = "$SeriesRoot/$($ser.Series)"; $desc += " Part of the [[$seriesPage|$($ser.Series) time series]] (fall 2026)." }
@@ -248,11 +269,15 @@ foreach ($m in (Import-Csv -LiteralPath $Manifest)) {
     }
     $pc = Resolve-Category $place.Cats "place: $($place.Long)"
     if ($pc -and -not $cats.Contains($pc)) { [void]$cats.Add($pc) }
+    if ($mi) {
+        if ($null -eq $microCat) { $microCat = Resolve-Category @('Microscopic images of fungal spores', 'Fungal spores', 'Spores') 'micrographs' }
+        if ($microCat) { [void]$cats.Add($microCat) }
+    }
     if ($cameraCat) { [void]$cats.Add($cameraCat) }
     if ($UserCategory) { [void]$cats.Add($UserCategory) }
 
     $loc = ''
-    if ($o.latitude -and $o.longitude) { $loc = "{{Location|$($o.latitude)|$($o.longitude)}}`n" }
+    if ($o.latitude -and $o.longitude) { $loc = "{{$(if ($mi) { 'Object location' } else { 'Location' })|$($o.latitude)|$($o.longitude)}}`n" }
     $wiki = @"
 =={{int:filedesc}}==
 {{Information
@@ -269,11 +294,11 @@ $(($cats | ForEach-Object { "[[Category:$_]]" }) -join "`n")
 "@
     [void]$batch.Add([pscustomobject]@{ File = $m.File; Title = $title; Categories = ($cats -join ' | '); Wikitext = $wiki
         SeriesPage = $seriesPage; Series = $(if ($ser) { $ser.Series } else { '' }); Group = $(if ($ser) { $ser.Group } else { '' })
-        Date = $date; Obs = $o.id; Photo = $photoIds[0]; Sci = $o.scientific_name.Trim() })
+        Date = $date; Obs = $o.id; Photo = $photoIds[0]; Sci = $o.scientific_name.Trim(); Kind = $(if ($mi) { "spores, $($mi.Objective)" } else { '' }) })
     [void]$preview.AppendLine("################ File:$title"); [void]$preview.AppendLine("(from $($m.File))"); [void]$preview.AppendLine($wiki)
 
     # Wikipedia picker: strictly research grade, species level
-    if ($o.quality_grade -eq 'research' -and $o.scientific_name.Trim() -match '\s') {
+    if (-not $mi -and $o.quality_grade -eq 'research' -and $o.scientific_name.Trim() -match '\s') {
         [void]$picks.Add([pscustomobject]@{ Sci = $o.scientific_name.Trim(); Common = $o.common_name; Title = $title; File = $m.File; Obs = $o.id; Date = $date; Place = $place.Long })
     }
 }

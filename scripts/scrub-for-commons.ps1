@@ -8,7 +8,8 @@
 # Each copy loses:    the per-image unique ID, any serial/owner fields, Samsung's private metadata block,
 #                     XMP, and the hidden extras Samsung appends after the photo (HDR gain-map image, trailer).
 #
-# Uses: originals-matched.csv (rows with Status = match) and, if present, slender fullres\slender-matches.csv.
+# Uses: originals-matched.csv (rows with Status = match) and, if present, slender fullres\slender-matches.csv
+#       and microscopy-matches.csv (micrographs: camera originals in microscopy\, once they are on iNaturalist).
 # A phone photo you reused on several iNat observations is copied once; manifest.csv lists every iNat photo it covers.
 # Re-running skips copies that already exist.
 #
@@ -21,6 +22,7 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Out = Join-Path $Root 'commons-upload'
 $Matched = Join-Path $Root 'originals-matched.csv'
 $Slender = Join-Path $Root 'slender fullres\slender-matches.csv'
+$Micro = Join-Path $Root 'microscopy-matches.csv'
 
 function Stop-WithMessage([string]$msg) { Write-Host "`n$msg" -ForegroundColor Yellow; Read-Host 'Press Enter to close'; exit 1 }
 if (-not (Test-Path -LiteralPath $Matched)) { Stop-WithMessage "Can't find $Matched - run verify-originals.ps1 first." }
@@ -131,6 +133,12 @@ if (Test-Path -LiteralPath $Slender) {
     foreach ($r in (Import-Csv -LiteralPath $Slender)) {
         if ($r.Status -ne 'match') { continue }
         [void]$items.Add([pscustomobject]@{ Src = (Join-Path $Root $r.PhoneOriginal); PhotoId = ($r.iNatPhoto -split '/')[-1]; Obs = $r.iNatObs; Observation = 'Slender pholiota'; Day = '2026-11-04' })
+    }
+}
+if (Test-Path -LiteralPath $Micro) {
+    foreach ($r in (Import-Csv -LiteralPath $Micro)) {
+        if ($r.Status -ne 'match' -or $r.iNatPhoto -notlike "http*") { continue }
+        [void]$items.Add([pscustomobject]@{ Src = (Join-Path $Root $r.PhoneOriginal); PhotoId = ($r.iNatPhoto -split '/')[-1]; Obs = $r.iNatObs; Observation = $r.Observation; Day = $r.Day })
     }
 }
 # one copy per phone photo, even if it was used on several iNat photos/observations

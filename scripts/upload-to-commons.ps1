@@ -50,7 +50,8 @@ foreach ($b in $batch) {
     if ($b.Title -match '[#<>\[\]\|\{\}:/\\]') { [void]$errors.Add("illegal character in title: $($b.Title)") }
     if ([Text.Encoding]::UTF8.GetByteCount($b.Title) -gt 240) { [void]$errors.Add("title too long: $($b.Title)") }
     if ($seen.ContainsKey($b.Title)) { [void]$errors.Add("duplicate title: $($b.Title)") } else { $seen[$b.Title] = $true }
-    foreach ($need in '{{self|', '|author=', '{{Taken on|', '{{Location|', '[[Category:', 'inaturalist.org/observations/') {
+    if (-not ([string]$b.Wikitext).Contains('{{Location|') -and -not ([string]$b.Wikitext).Contains('{{Object location|')) { [void]$errors.Add("page for $($b.File) has no location") }
+    foreach ($need in '{{self|', '|author=', '{{Taken on|', '[[Category:', 'inaturalist.org/observations/') {
         if (-not ([string]$b.Wikitext).Contains($need)) { [void]$errors.Add("page for $($b.File) has no $need") }
     }
 }
@@ -74,7 +75,7 @@ function Build-SeriesPages([hashtable]$done, [bool]$all) {
         [void]$sb.AppendLine('')
         [void]$sb.AppendLine('<gallery mode="packed" heights="220">')
         foreach ($r in ($g.Group | Sort-Object Date, File)) {
-            [void]$sb.AppendLine("File:$($r.Title)|$($r.Date) &middot; ''$($r.Sci)'' &middot; [https://www.inaturalist.org/observations/$($r.Obs) iNat $($r.Obs)]")
+            [void]$sb.AppendLine("File:$($r.Title)|$($r.Date) &middot; ''$($r.Sci)''$(if ($r.Kind) { ' ' + $r.Kind }) &middot; [https://www.inaturalist.org/observations/$($r.Obs) iNat $($r.Obs)]")
         }
         [void]$sb.AppendLine('</gallery>')
         [void]$sb.AppendLine('')

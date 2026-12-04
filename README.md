@@ -40,7 +40,7 @@ print and share. DOI: [10.5281/zenodo.24735471](https://doi.org/10.5281/zenodo.2
 | [Releases](https://github.com/bapbapbapbap/fall-flush-saint-johns-arboretum/releases) | The book: print PDF, screen PDF and EPUB |
 | [`index.html`](index.html) | Browsable map / portfolio of every series. Download it and open it in a browser; photos load from iNaturalist. |
 | [`notes.md`](notes.md) | The series list with every iNaturalist observation, and how the photos got to Wikimedia Commons |
-| [`photos/`](photos/) | 194 full-resolution JPEGs — the same files as on [Wikimedia Commons](https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series), camera data and exact GPS kept |
+| [`photos/`](photos/) | 224 full-resolution JPEGs — the same files as on [Wikimedia Commons](https://commons.wikimedia.org/wiki/User:Manly_unicorn_496/Fall_2026_time_series), camera data and exact GPS kept |
 | [`photos.csv`](photos.csv) | Each photo file → its Commons page, iNaturalist photo and observation |
 | [`book/`](book/) | Book sources and build scripts; [`book/photo-picks.csv`](book/photo-picks.csv) lists every visit's photos and page as built |
 | [`scripts/`](scripts/) | The PowerShell pipeline that took the photos from iNaturalist and the phone to Commons |
