@@ -122,11 +122,14 @@ def main():
               P(f"Supplement to <i>Fall Flush at Saint John's Arboretum (2026)</i>, doi:{BOOK_DOI} · "
                 f"data and code: {REPO.replace('https://', '')}", by), Spacer(1, 10)]
 
-    res = Table([[P(f"<b>Result.</b> Spores {notation}, mean <b>{f(sL['mean'])} × {f(sW['mean'])} µm</b>, "
-                    f"Q = {f(sQ['p5'])}–{f(sQ['p95'])}, Qm = <b>{f(sQ['mean'])}</b>, n = {s['n']}; spore print, water mount, "
-                    f"100× oil; within the range Smith & Hesler (1968) give for <i>P. spumosa</i>. A first record for Stearns "
-                    f"County (GBIF holds none) and the only Minnesota iNaturalist observation of the species with measured "
-                    f"spores (3 December 2026).", box)]], colWidths=[6.9 * inch])
+    res = Table([[P(f"<b>Summary.</b> This paper measures the spores of one collection of <i>Pholiota spumosa</i>, "
+                    f"photographed on 3 November 2026 at Saint John's Arboretum, Minnesota, from its spore print in water at "
+                    f"100× oil. Spores {notation}, mean <b>{f(sL['mean'])} × {f(sW['mean'])} µm</b>, "
+                    f"Q = {f(sQ['p5'])}–{f(sQ['p95'])}, Qm = <b>{f(sQ['mean'])}</b>, n = {s['n']}. "
+                    f"All {s['n']} spore lengths fall within the 5.5–8 µm Smith & Hesler (1968) report for North American "
+                    f"collections of the species, and the mean lies near the middle of their 5.5–8 × 4–4.5 µm. "
+                    f"A first record for Stearns County (GBIF holds none) and the only Minnesota iNaturalist observation of "
+                    f"the species with measured spores (3 December 2026).", box)]], colWidths=[6.9 * inch])
     res.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), HexColor('#f1ede4')), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                              ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 8),
                              ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
@@ -220,8 +223,8 @@ def main():
               ["Minimum–maximum"] + [f"{f(s[k]['min'])}–{f(s[k]['max'])}" for k in "LWQ"]]
     story += [KeepTogether([res_head, table(rows_t, [1.7 * inch, 1.6 * inch, 1.6 * inch, 1.4 * inch]), Spacer(1, 8)])]
     story += [fig(os.path.join(FIG, "fig3_histograms.png"), 6.9 * inch,
-                  f"Fig. 3. Length, width and Q of the {s['n']} spores. Shaded: the range Smith & Hesler (1968) give for "
-                  f"<i>P. spumosa</i>."),
+                  f"Fig. 3. Length, width and Q of the {s['n']} spores. Shaded: Smith & Hesler (1968), American herbarium "
+                  f"collections of <i>P. spumosa</i> (5.5–8 × 4–4.5 µm). Dashed: their Swedish collection's length (7–9 µm)."),
               fig(os.path.join(FIG, "fig4_lw.png"), 4.8 * inch,
                   "Fig. 4. Length against width for each spore, with the ranges in Smith & Hesler (1968) and the three spores "
                   "of the 40× dry pilot (Appendix)."),
@@ -239,13 +242,24 @@ def main():
                 f"per spore by sd {np.std(dL, ddof=1):.2f} µm in length and {np.std(dW, ddof=1):.2f} µm in width, and that "
                 f"copy's field-stop fit lands within 0.5% of this one (Appendix).")]
 
-    story += [P("8. Identification", h2),
-              P(f"Smith & Hesler (1968) give spores of 7–9 × 4–4.5 µm for <i>Pholiota spumosa</i> and note that most "
-                f"North American collections under the name measure 5.5–8 × 4–4.5 µm. This collection's spores sit in that "
-                f"range: mean {f(sL['mean'])} × {f(sW['mean'])} µm, with 90% of spores between {f(sL['p5'],1)}–{f(sL['p95'],1)} "
-                f"× {f(sW['p5'],1)}–{f(sW['p95'],1)} µm. Together with the field characters (viscid caps, pale yellow young gills, "
-                f"clustered growth in wood-chip mulch, a cinnamon-brown print), the spores are consistent with <i>P. spumosa</i> "
-                f"and support identification at species rather than at genus.")]
+    inL = int(((L >= 5.5) & (L <= 8)).sum()); inW = int(((W >= 4) & (W <= 4.5)).sum())
+    ciL = s['t'] * sL['sd'] / math.sqrt(s['n']); ciW = s['t'] * sW['sd'] / math.sqrt(s['n'])
+    edL = max(sL['mean'] - e30L, e70L - sL['mean'])
+    wlo, whi = (sL['mean'] - ciL - edL) * 0.95, (sL['mean'] + ciL + edL) * 1.05
+    story += [P("8. Comparison with published measurements", h2),
+              P("Smith & Hesler (1968) took the spore size in their description of <i>P. spumosa</i>, 7–9 × 4–4.5 µm, from a "
+                "single collection made in Sweden, and add that most collections under the name in American herbaria measure "
+                "5.5–8 × 4–4.5 µm. For a Minnesota collection the American figure is the comparison that applies (Fig. 3, Fig. 4)."),
+              P(f"<b>Length.</b> All {inL} of {s['n']} spores fall within 5.5–8 µm ({f(sL['min'])}–{f(sL['max'])} µm). The mean, "
+                f"{f(sL['mean'])} µm, sits near the middle of the range and stays inside it with every uncertainty taken at once: "
+                f"sampling, edge definition and a ±5% error in scale give {wlo:.1f}–{whi:.1f} µm."),
+              P(f"<b>Width.</b> {inW} of {s['n']} spores fall within 4–4.5 µm; the other {s['n']-inW} lie between "
+                f"{f(sW['min'])} and 4.0 µm. The mean, {f(sW['mean'])} µm, is inside."),
+              P(f"<b>Precision.</b> The 95% intervals on the means, ±{ciL:.2f} µm in length and ±{ciW:.2f} µm in width, are "
+                f"finer than the 0.5 µm steps in which the published ranges are written."),
+              P("Together with the field characters (viscid caps, pale yellow young gills, clustered growth in wood-chip mulch, "
+                "a cinnamon-brown print), the spores are consistent with <i>P. spumosa</i> and support identification at species "
+                "rather than at genus.")]
 
     story += [P("9. Limitations", h2),
               P("The scale rests on the nominal field number and objective magnification; no stage micrometer image was "

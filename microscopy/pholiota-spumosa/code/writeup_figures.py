@@ -131,11 +131,14 @@ def main():
     # ---- fig 3: distributions
     L = np.array([float(r["L_um"]) for r in rows]); W = np.array([float(r["W_um"]) for r in rows]); Q = L / W
     fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.4), dpi=200)
-    for ax, x, lab, rng, bins in ((axs[0], L, "length (µm)", (7, 9), np.arange(5.8, 8.21, 0.2)),
-                                  (axs[1], W, "width (µm)", (4, 4.5), np.arange(3.7, 4.76, 0.075)),
-                                  (axs[2], Q, "Q = length / width", None, np.arange(1.40, 2.06, 0.05))):
-        if rng:
-            ax.axvspan(*rng, color="#999", alpha=0.18, lw=0)
+    for ax, x, lab, am, sw, bins in ((axs[0], L, "length (µm)", (5.5, 8), (7, 9), np.arange(5.4, 9.21, 0.2)),
+                                     (axs[1], W, "width (µm)", (4, 4.5), None, np.arange(3.7, 4.76, 0.075)),
+                                     (axs[2], Q, "Q = length / width", None, None, np.arange(1.40, 2.06, 0.05))):
+        if am:
+            ax.axvspan(*am, color="#999", alpha=0.18, lw=0)
+        if sw:
+            for xv in sw:
+                ax.axvline(xv, c=DIM, lw=0.8, ls="--")
         ax.hist(x, bins=bins, color="#2a6f97", alpha=0.85, edgecolor="white", lw=0.6)
         ax.axvline(x.mean(), c=INK, lw=1)
         ax.set_ylim(0, ax.get_ylim()[1] * 1.18)
