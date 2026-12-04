@@ -131,6 +131,22 @@ def main():
                              ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
     story += [res, Spacer(1, 4)]
 
+    # Checked 3 Dec 2026. iNaturalist: api.inaturalist.org/v1/observations?taxon_id=351827&place_id=38.
+    # GBIF: api.gbif.org/v1/occurrence/search?taxonKey=9109424&country=US&stateProvince=Minnesota (7 preserved specimens:
+    # MIN 725535, 725539, 725546 and MICH 238347, Crow Wing Co., 1961-1968; TENN-F-054630, Beltrami Co., 1995;
+    # MIN 956472, Carlton Co., 2013; NYSM NYSd9253, no locality).
+    story += [P("Why measure these spores", h2),
+              P("<i>Pholiota</i> species are hard to tell apart from photographs; microscopic characters, spore size first, "
+                "are what carry an identification past genus. As of 3 December 2026, 28 iNaturalist observations from Minnesota "
+                "are identified as <i>P. spumosa</i>. None is research grade, and this one is the only one whose description, "
+                "comments or fields mention spores or microscopy. The species is known from the state through herbarium "
+                "specimens: GBIF lists seven, collected 1961–2013 in Crow Wing, Beltrami and Carlton counties, none from "
+                "Stearns County."),
+              P(f"This write-up adds a measured, photographed and vouchered collection from Stearns County: {s['n']} spores, an "
+                f"uncertainty stated source by source, and the photographs and code to check every number. The method needs "
+                f"only a teaching microscope, a phone and the eyepiece's field number, so the other Minnesota observations can "
+                f"be measured the same way.")]
+
     story += [P("1. Specimen", h2),
               P(f"A cluster in wood-chip mulch under a young cultivated Freeman maple (<i>Acer</i> × <i>freemanii</i>), "
                 f"Saint John's Arboretum, Collegeville, Stearns County, Minnesota (45.5793, −94.3949). Photographed in the field "
@@ -248,6 +264,8 @@ def main():
     story += [P("References", h2)] + [P(x, ref) for x in (
         "Fitzgibbon A, Pilu M, Fisher RB (1999). Direct least square fitting of ellipses. <i>IEEE Transactions on Pattern "
         "Analysis and Machine Intelligence</i> 21(5): 476–480.",
+        "GBIF.org (3 December 2026). Occurrences of <i>Pholiota spumosa</i> (taxon 9109424), Minnesota, United States. "
+        "api.gbif.org/v1/occurrence/search?taxonKey=9109424&amp;country=US&amp;stateProvince=Minnesota",
         f"Hadjiyanis J (2026). <i>Fall Flush at Saint John's Arboretum (2026)</i>. Zenodo. doi:{BOOK_DOI}",
         "Smith AH, Hesler LR (1968). <i>The North American Species of Pholiota</i>. Hafner, New York. Species 172, "
         "<i>Pholiota spumosa</i>. Online edition: mykoweb.com/Pholiota")]
