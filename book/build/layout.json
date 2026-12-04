@@ -1,13 +1,15 @@
 {
- "_comment": "Layout choices for the v4 book. full_bleed: photos (iNaturalist photo ids) printed edge to edge on their own page, right after their visit's first page; use photos with a full-resolution original. plates: series ids (from S.js) that close with a time-lapse plate, and the series whose repeat subjects it shows; \"pair\" uses pair_crops. pair_crops: the golden pholiota pair, [photo id, crop centre x, crop centre y, share of the short side kept]. Edit and rebuild. subjects: visits in a series that are not the series' own fruiting, by observation id, with the label shown under their thumbnail; they are kept out of the time-lapse rows. standing: the author's place in the arboretum's iNaturalist fungus and lichen project on the date checked, printed on the About the author page.",
- "subjects": {"405318852": "Another tree"},
+ "_comment": "Layout choices for the v4 book. full_bleed: photos (iNaturalist photo ids) printed edge to edge on their own page, right after their visit's first page; use photos with a full-resolution original. plates: series ids (from S.js) that close with a time-lapse plate, and the series whose repeat subjects it shows; \"pair\" uses pair_crops. pair_crops: the golden pholiota pair, [photo id, crop centre x, crop centre y, share of the short side kept]. Edit and rebuild. subjects: visits in a series that are not the series' own fruiting, by observation id, with the label shown under their thumbnail; they are kept out of the time-lapse rows. standing: the author's place in the arboretum's iNaturalist fungus and lichen project on the date checked, printed on the About the author page. one_page: visits (observation ids) held to a single page even if the lead photo prints smaller than usual.",
+ "subjects": {
+  "405318852": "Another tree"
+ },
  "full_bleed": [
   760541127,
   744466096,
   749743346,
   749745573,
   741830020,
-  743563502,
+  746736854,
   741835747,
   746756872,
   745412741
@@ -80,5 +82,8 @@
    51,
    177
   ]
- }
+ },
+ "one_page": [
+  404863558
+ ]
 }

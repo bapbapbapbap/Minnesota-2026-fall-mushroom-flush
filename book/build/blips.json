@@ -2,7 +2,7 @@
  "_comment": "Short cited notes printed after a series' opening text. Keyed by series id from S.js; at most one note per series, two sentences. *word* is set in italics. Every source is listed with its link in the Index of links. Edit freely and rebuild.",
  "slippery-jack": [
   {
-   "text": "Missing the pines of home, the monks began planting conifers in 1896, raised from seed that Fr. Adrian Schmitt's forester father and brothers sent by sailing ship: the oldest documented reforestation in Minnesota. The slippery jack is a European fungus that lives on pine roots; how it reached Saint John's is unknown, but it could only live here once the monks planted its tree.",
+   "text": "Missing the pines of home, the monks began planting conifers in 1896, raised from seed that Fr. Adrian Schmitt's forester father and brothers sent by sailing ship: the oldest documented reforestation in Minnesota. The slippery jack is native to Europe and has travelled the world with planted pines, so it most likely came with the Abbey's plantings, though not in the 1896 seed, which carries no fungus; no record says when.",
    "sources": [
     [
      "Benedictine Institute, \"Benedictine Bits: The Pines of Saint John's\"",
@@ -13,8 +13,8 @@
      "https://csbsju.edu/outdooru/abbeyarboretum/landscape/pines"
     ],
     [
-     "Wikipedia, *Suillus luteus*",
-     "https://en.wikipedia.org/wiki/Suillus_luteus"
+     "Ke et al., \"Global population structures and demographic history of *Suillus luteus*\"",
+     "https://doi.org/10.1111/nph.71381"
     ]
    ]
   }
@@ -47,8 +47,20 @@
  ],
  "ravenels-stinkhorn": [
   {
-   "text": "The shiny blue bottle fly is a cool-weather carrion fly, most numerous on carcasses in spring and fall, and drawn to ones well into decay.",
+   "text": "Unlike the slender pholiota, a stinkhorn never throws its spores. They sit in the slime on the cap, whose carrion smell draws flies such as the shiny blue bottle, a cool-weather fly most numerous on carcasses in spring and fall; the flies carry the spores away on their legs and in their guts.",
    "sources": [
+    [
+     "Webster & Weber, *Introduction to Fungi*, \"Homobasidiomycetes: gasteromycetes\"",
+     "https://www.cambridge.org/core/product/4F582CAC13C784D0E8C691ED58A647D4"
+    ],
+    [
+     "Deacon, \"*Phallus impudicus*: the stinkhorn\"",
+     "https://archive.bio.ed.ac.uk/jdeacon/FungalBiology/phallus.htm"
+    ],
+    [
+     "Mitton, \"Stinkhorn mushrooms use flies to disperse spores\"",
+     "https://www.colorado.edu/asmagazine-archive/node/1930"
+    ],
     [
      "Wikipedia, *Cynomya cadaverina*",
      "https://en.wikipedia.org/wiki/Cynomya_cadaverina"

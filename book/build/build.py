@@ -276,6 +276,7 @@ ST_N=ParagraphStyle('n',fontName='Body',fontSize=8.9,leading=12.8,textColor=INK)
 NUMW=1.18*inch
 
 WOW=set(LAYOUT['full_bleed'])
+ONE_PAGE={int(o) for o in LAYOUT.get('one_page',[])}   # visits kept to one page even when the lead photo comes out smaller
 class Visit:
     def __init__(v,story,oid,k):
         v.story=story; v.oid=oid; v.k=k
@@ -346,7 +347,7 @@ def visit_pages(bk,v,top0=None):
     n=len(v.ph); plan=None
     one=best(v.asp,v.ph,W,H1,True)
     HA=lambda b_: b_[1][0][3]*b_[1][0][4]/(inch*inch)
-    if one and HA(one)>=19: plan=[one]
+    if one and (HA(one)>=19 or v.oid in ONE_PAGE): plan=[one]
     else:
         H2=bk.box()[3]-b
         cands=[]
@@ -946,7 +947,7 @@ def build(path,pm):
     asof=date.fromisoformat(GRADES['as_of'])
     txt=[f"<b>{TITLE}</b>",
      "By Jacob Hadjiyanis, assisted by Claude. "+VERSION,
-     "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026, and through the microscope on December 3. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
+     "Photographs and field notes by Jacob Hadjiyanis, Saint John's Arboretum, Collegeville, Minnesota, September 27 – November 7, 2026, and through the microscope on December 3. The oak and the fly agaric in About the author were found elsewhere in Minnesota. Every photograph was taken on a Samsung Galaxy S24 Ultra.",
      "Photographs and text are licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Jacob Hadjiyanis.",
      "This book records what grew and how it changed; it is not a guide to identification or edibility. Many wild mushrooms are toxic, some fatally, and dangerous species can closely resemble edible ones.",
      "Each visit carries its date, time, and the number of days since the first visit in its series, with a QR code to its record on iNaturalist (observer: ieatfrogsandbugsanddirt), where identifications, locations and every photo of the visit live. Click any photograph for its full-resolution original. Full-resolution photographs are on Wikimedia Commons as User:Manly unicorn 496. All links are listed at the back of the book.",
